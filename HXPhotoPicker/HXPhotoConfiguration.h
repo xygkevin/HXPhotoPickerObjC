@@ -15,7 +15,8 @@ HXPhotoBottomView,
 HXPhotoPreviewBottomView,
 HXPhotoManager,
 HXPhotoModel,
-HXPhotoPreviewViewController;
+HXPhotoPreviewViewController,
+HXPhotoCustomNavigationBar;
 
 @interface HXPhotoConfiguration : NSObject
 
@@ -674,7 +675,7 @@ HXPhotoPreviewViewController;
 
 #pragma mark - < block返回的视图 >
 /// 设置导航栏
-@property (copy, nonatomic) void (^navigationBar)(UINavigationBar *navigationBar, UIViewController *viewController);
+@property (copy, nonatomic) void (^navigationBar)(HXPhotoCustomNavigationBar *navigationBar, UIViewController *viewController);
 
 /// 照片列表底部View
 @property (copy, nonatomic) void (^photoListBottomView)(HXPhotoBottomView *bottomView);

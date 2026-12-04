@@ -14,23 +14,14 @@
 @end
 
 @implementation Demo15ViewController
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [self preferredStatusBarUpdateAnimation];
-        [self changeStatus];
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self preferredStatusBarUpdateAnimation];
+    [self changeStatus];
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            return UIStatusBarStyleLightContent;
-        }
+    if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+        return UIStatusBarStyleLightContent;
     }
-#endif
     return UIStatusBarStyleDefault;
 }
 - (void)viewDidAppear:(BOOL)animated {
@@ -41,47 +32,31 @@
     [super viewWillAppear:animated];
     [self changeStatus];
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
+
 - (void)changeStatus {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-            return;
-        }
-    }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDefault animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
+
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
     // Do any additional setup after loading the view.
     self.view.backgroundColor = [UIColor whiteColor];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return UIColor.blackColor;
-            }
-            return UIColor.whiteColor;
-        }];
-    }
-#endif
+    self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return UIColor.blackColor;
+        }
+        return UIColor.whiteColor;
+    }];
     self.models = [NSMutableArray array];
     UIButton *showBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     [showBtn setTitle:@"显示弹窗" forState:UIControlStateNormal];
-    if (@available(iOS 13.0, *)) {
-        [showBtn setTitleColor:[UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return UIColor.whiteColor;
-            }
-            return UIColor.blackColor;
-        }] forState:UIControlStateNormal];
-    } else {
-        [showBtn setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
-    }
+    [showBtn setTitleColor:[UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return UIColor.whiteColor;
+        }
+        return UIColor.blackColor;
+    }] forState:UIControlStateNormal];
     [showBtn addTarget:self action:@selector(didShowBtnClick:) forControlEvents:UIControlEventTouchUpInside];
     showBtn.frame = CGRectMake(100, 100, self.view.hx_w - 200, 50);
     [self.view addSubview:showBtn];

@@ -13,7 +13,7 @@ static dispatch_once_t once;
 static dispatch_once_t once1;
 static id instance;
 
-@interface HXPhotoCommon ()<NSURLConnectionDataDelegate, PHPhotoLibraryChangeObserver>
+@interface HXPhotoCommon ()<PHPhotoLibraryChangeObserver>
 #if HasAFNetworking
 @property (strong, nonatomic) AFURLSessionManager *sessionManager;
 #endif
@@ -58,19 +58,11 @@ static id instance;
         PHAuthorizationStatus status = [HXPhotoTools authorizationStatus];
         if (status == PHAuthorizationStatusAuthorized) {
             [[PHPhotoLibrary sharedPhotoLibrary] registerChangeObserver:self];
-        }
-#ifdef __IPHONE_14_0
-        else if (@available(iOS 14, *)) {
-            if (status == PHAuthorizationStatusLimited) {
-                self.cameraRollLocalIdentifier = nil;
-                self.cameraRollResult = nil;
-                [[PHPhotoLibrary sharedPhotoLibrary] registerChangeObserver:self];
-            }else {
-                [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(requestAuthorizationCompletion) name:@"HXPhotoRequestAuthorizationCompletion" object:nil];
-            }
-        }
-#endif
-        else {
+        }else if (status == PHAuthorizationStatusLimited) {
+            self.cameraRollLocalIdentifier = nil;
+            self.cameraRollResult = nil;
+            [[PHPhotoLibrary sharedPhotoLibrary] registerChangeObserver:self];
+        }else {
             [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(requestAuthorizationCompletion) name:@"HXPhotoRequestAuthorizationCompletion" object:nil];
         }
     }
@@ -88,26 +80,17 @@ static id instance;
         if (status == PHAuthorizationStatusAuthorized) {
             self.hasAuthorization = YES;
             [[PHPhotoLibrary sharedPhotoLibrary] registerChangeObserver:self];
+        }else if (status == PHAuthorizationStatusLimited) {
+            self.cameraRollLocalIdentifier = nil;
+            self.cameraRollResult = nil;
+            self.hasAuthorization = YES;
+            [[PHPhotoLibrary sharedPhotoLibrary] registerChangeObserver:self];
         }
-#ifdef __IPHONE_14_0
-        else if (@available(iOS 14, *)) {
-            if (status == PHAuthorizationStatusLimited) {
-                self.cameraRollLocalIdentifier = nil;
-                self.cameraRollResult = nil;
-                self.hasAuthorization = YES;
-                [[PHPhotoLibrary sharedPhotoLibrary] registerChangeObserver:self];
-            }
-        }
-#endif
     }
 }
 
 #pragma mark - < PHPhotoLibraryChangeObserver >
 - (void)photoLibraryDidChange:(PHChange *)changeInstance {
-//    if (!self.cameraRollResult) {
-//        [self photoListReload];
-//        return;
-//    }
     PHFetchResultChangeDetails *collectionChanges = [changeInstance changeDetailsForFetchResult:self.cameraRollResult];
     if (collectionChanges) {
         if ([collectionChanges hasIncrementalChanges]) {
@@ -130,16 +113,11 @@ static id instance;
 }
 - (void)photoListReload {
     dispatch_async(dispatch_get_main_queue(), ^{
-#ifdef __IPHONE_14_0
-        if (@available(iOS 14, *)) {
-            PHAuthorizationStatus status = [HXPhotoTools authorizationStatus];
-            if (status == PHAuthorizationStatusLimited) {
-                if (self.photoLibraryDidChange) {
-                    self.photoLibraryDidChange();
-                }
+        if ([HXPhotoTools authorizationStatus] == PHAuthorizationStatusLimited) {
+            if (self.photoLibraryDidChange) {
+                self.photoLibraryDidChange();
             }
         }
-#endif
         [[NSNotificationCenter defaultCenter] postNotificationName:@"HXPhotoViewNeedReloadNotification" object:nil];
     });
 }
@@ -163,32 +141,7 @@ static id instance;
                 language = @"ko";
             } break;
             case HXPhotoLanguageTypeEn : {
-                // 英语
                 language = @"en";
-            } break;
-            case HXPhotoLanguageTypeId : {
-                // 印尼语
-                language = @"id";
-            } break;
-            case HXPhotoLanguageTypeFil : {
-                // 韩文
-                language = @"fil";
-            } break;
-            case HXPhotoLanguageTypeMs : {
-                // 英语
-                language = @"ms";
-            } break;
-            case HXPhotoLanguageTypeTh : {
-                // 印尼语
-                language = @"th";
-            } break;
-            case HXPhotoLanguageTypeVi : {
-                // 越南语
-                language = @"vi";
-            } break;
-            case HXPhotoLanguageTypePl : {
-                // 波兰语
-                language = @"pl";
             } break;
             default : {
                 if ([language hasPrefix:@"en"]) {
@@ -226,26 +179,17 @@ static id instance;
     }else if (self.photoStyle == HXPhotoStyleInvariant) {
         return NO;
     }
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            return YES;
-        }
+    if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+        return YES;
     }
-#endif
     return NO;
 }
 - (void)saveCamerImage {
     if (self.cameraImage) {
         dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-            NSData *imageData;
-            NSString *suffix;
-            if (UIImagePNGRepresentation(self.cameraImage)) {
-                //返回为png图像。
-                imageData = UIImagePNGRepresentation(self.cameraImage);
-                suffix = @"png";
-            }else {
-                //返回为JPEG图像。
+            NSData *imageData = UIImagePNGRepresentation(self.cameraImage);
+            NSString *suffix = @"png";
+            if (!imageData) {
                 imageData = UIImageJPEGRepresentation(self.cameraImage, 0.5);
                 suffix = @"jpeg";
             }

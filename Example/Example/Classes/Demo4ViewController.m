@@ -9,32 +9,25 @@
 #import "Demo4ViewController.h"
 #import "HXPhotoPicker.h"
 #import "HXPreviewVideoView.h"
+#import <Masonry/Masonry.h>
 
 @interface Demo4ViewController ()<HXAlbumListViewControllerDelegate, HXPhotoViewControllerDelegate>
-@property (weak, nonatomic) IBOutlet UIImageView *imageView;
+@property (strong, nonatomic) UIImageView *imageView;
+@property (nonatomic, strong) UIButton *selectedButton;
 @property (strong, nonatomic) HXPhotoManager *manager;
-@property (weak, nonatomic) IBOutlet HXPreviewVideoView *videoView;
+@property (strong, nonatomic) HXPreviewVideoView *videoView;
 @property (strong, nonatomic) HXPhotoEdit *photoEdit;
 @end
 
 @implementation Demo4ViewController
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [self preferredStatusBarUpdateAnimation];
-        [self changeStatus];
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self preferredStatusBarUpdateAnimation];
+    [self changeStatus];
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            return UIStatusBarStyleLightContent;
-        }
+    if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+        return UIStatusBarStyleLightContent;
     }
-#endif
     return UIStatusBarStyleDefault;
 }
 - (void)viewWillAppear:(BOOL)animated {
@@ -45,20 +38,11 @@
     [super viewWillDisappear:animated];
     [self.videoView cancelPlayer];
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
+
 - (void)changeStatus {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-            return;
-        }
-    }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDefault animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
+
 - (HXPhotoManager *)manager {
     if (!_manager) {
         _manager = [[HXPhotoManager alloc] initWithType:HXPhotoManagerSelectedTypePhotoAndVideo];
@@ -86,25 +70,54 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
     // Do any additional setup after loading the view from its nib.
     // Fallback on earlier versions
-    self.view.backgroundColor = [UIColor whiteColor];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return UIColor.blackColor;
-            }
-            return UIColor.whiteColor;
-        }];
-    }
-#endif
+    self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return UIColor.blackColor;
+        }
+        return UIColor.whiteColor;
+    }];
     
     UIBarButtonItem *photo = [[UIBarButtonItem alloc] initWithTitle:@"编辑照片" style:UIBarButtonItemStylePlain target:self action:@selector(editPhoto)];
     
     UIBarButtonItem *video = [[UIBarButtonItem alloc] initWithTitle:@"编辑视频" style:UIBarButtonItemStylePlain target:self action:@selector(editVideo)];
     
     self.navigationItem.rightBarButtonItems = @[photo, video];
+    
+    self.selectedButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.selectedButton.titleLabel.font = [UIFont systemFontOfSize:17];
+    [self.selectedButton setTitleColor:[UIColor systemBlueColor] forState:UIControlStateNormal];
+    [self.selectedButton setTitle:@"去选择" forState:UIControlStateNormal];
+    [self.selectedButton addTarget:self action:@selector(selectedPhoto:) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.selectedButton];
+    [self.selectedButton mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.centerX.mas_equalTo(self.view);
+        make.top.mas_equalTo(160);
+    }];
+    
+    self.imageView = [[UIImageView alloc] init];
+    self.imageView.contentMode = UIViewContentModeScaleAspectFit;
+    self.imageView.backgroundColor = [UIColor lightGrayColor];
+    self.imageView.hidden = YES;
+    [self.view addSubview:self.imageView];
+    [self.imageView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.centerX.mas_equalTo(self.view);
+        make.width.mas_equalTo(300);
+        make.height.mas_equalTo(300);
+        make.top.mas_equalTo(self.selectedButton.mas_bottom).offset(20);
+    }];
+    
+    self.videoView = [[HXPreviewVideoView alloc] init];
+    self.videoView.hidden = YES;
+    [self.view addSubview:self.videoView];
+    [self.videoView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.mas_equalTo(self.selectedButton.mas_bottom).offset(20);
+        make.centerX.mas_equalTo(self.view);
+        make.left.right.mas_equalTo(0);
+        make.height.mas_equalTo(300);
+    }];
 }
 
 - (void)editPhoto {
@@ -127,11 +140,6 @@
             NSSLog(@"取消：%@", viewController);
         }];
         
-//        [self hx_presentWxPhotoEditViewControllerWithConfiguration:self.manager.configuration.photoEditConfigur editImage:photoModel.thumbPhoto photoEdit:self.photoEdit finish:^(HXPhotoEdit * _Nonnull photoEdit, HXPhotoModel * _Nonnull photoModel, HX_PhotoEditViewController * _Nonnull viewController) {
-//
-//        } cancel:^(HX_PhotoEditViewController * _Nonnull viewController) {
-//
-//        }];
     }else {
         [self hx_presentPhotoEditViewControllerWithManager:self.manager photoModel:photoModel delegate:nil done:^(HXPhotoModel *beforeModel, HXPhotoModel *afterModel, HXPhotoEditViewController *viewController) {
             weakSelf.imageView.image = afterModel.thumbPhoto;
@@ -158,13 +166,15 @@
     }];
     
 }
-- (IBAction)selectedPhoto:(id)sender {
+- (void)selectedPhoto:(UIButton *)sender {
     self.manager.configuration.saveSystemAblum = YES;
     HXWeakSelf
     [self hx_presentSelectPhotoControllerWithManager:self.manager didDone:^(NSArray<HXPhotoModel *> *allList, NSArray<HXPhotoModel *> *photoList, NSArray<HXPhotoModel *> *videoList, BOOL isOriginal, UIViewController *viewController, HXPhotoManager *manager) {
         HXPhotoModel *model = allList.firstObject;
         
         if (model.subType == HXPhotoModelMediaSubTypePhoto) {
+            self.imageView.hidden = NO;
+            self.videoView.hidden = YES;
             [weakSelf.view hx_showLoadingHUDText:@"获取图片中"];
             [model requestPreviewImageWithSize:PHImageManagerMaximumSize startRequestICloud:nil progressHandler:nil success:^(UIImage *image, HXPhotoModel *model, NSDictionary *info) {
                 [weakSelf.view hx_handleLoading];
@@ -175,20 +185,10 @@
                 [weakSelf.view hx_showImageHUDText:@"获取失败"];
             }];
         }else  if (model.subType == HXPhotoModelMediaSubTypeVideo) {
+            self.imageView.hidden = YES;
+            self.videoView.hidden = NO;
             [weakSelf.videoView cancelPlayer];
             weakSelf.videoView.model = model;
-//            [weakSelf.view hx_showLoadingHUDText:@"获取视频中"];
-//            [model exportVideoWithPresetName:AVAssetExportPresetHighestQuality startRequestICloud:nil iCloudProgressHandler:nil exportProgressHandler:^(float progress, HXPhotoModel *model) {
-//                NSSLog(@"视频导出进度 - %f",progress)
-//            } success:^(NSURL *videoURL, HXPhotoModel *model) {
-//                NSSLog(@"%@",videoURL);
-//                UIImage *image = [UIImage hx_thumbnailImageForVideo:videoURL atTime:0.1f];
-//                weakSelf.imageView.image = image;
-//                [weakSelf.view hx_handleLoading];
-//            } failed:^(NSDictionary *info, HXPhotoModel *model) {
-//                [weakSelf.view hx_handleLoading];
-//                [weakSelf.view hx_showImageHUDText:@"视频导出失败"];
-//            }];
             NSSLog(@"%ld个视频",videoList.count);
         }
     } cancel:^(UIViewController *viewController, HXPhotoManager *manager) {

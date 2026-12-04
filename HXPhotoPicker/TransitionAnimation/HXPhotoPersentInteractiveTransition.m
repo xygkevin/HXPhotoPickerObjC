@@ -120,10 +120,7 @@
     }
     self.isPanGesture = YES;
     if (![(HXPhotoPreviewViewController *)self.vc bottomView].userInteractionEnabled) {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-        [[UIApplication sharedApplication] setStatusBarHidden:NO];
-#pragma clang diagnostic pop
+        [(HXPhotoPreviewViewController *)self.vc changeStatusBarWithHidden:NO];
     }
     [(HXPhotoPreviewViewController *)self.vc setStopCancel:YES];
     self.beginX = [panGesture locationInView:panGesture.view].x;
@@ -223,10 +220,7 @@
     HXPhotoPreviewViewController *fromVC = (HXPhotoPreviewViewController *)[transitionContext viewControllerForKey:UITransitionContextFromViewControllerKey];
     UIViewController *toVC = [self.transitionContext viewControllerForKey:UITransitionContextToViewControllerKey];
     if (!fromVC.bottomView.userInteractionEnabled) {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-        [[UIApplication sharedApplication] setStatusBarHidden:YES];
-#pragma clang diagnostic pop
+        [fromVC changeStatusBarWithHidden:YES];
         [toVC.navigationController setNavigationBarHidden:YES];
         toVC.navigationController.navigationBar.alpha = 1;
     }

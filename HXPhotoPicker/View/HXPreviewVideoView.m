@@ -21,6 +21,7 @@
 @property (strong, nonatomic) AVPlayer *player;
 @property (strong, nonatomic) AVPlayerLayer *playerLayer;
 @property (assign, nonatomic) PHImageRequestID requestID;
+@property (assign, nonatomic) NSInteger audioSessionToken;
 @property (strong ,nonatomic) id playbackTimeObserver;
 @property (assign, nonatomic) BOOL canRemovePlayerObservers;
 @property (assign, nonatomic) NSTimeInterval videoTotalDuration;
@@ -137,8 +138,32 @@
     }];
 }
 - (void)requestAVAssetComplete:(AVAsset *)avAsset {
-    [[AVAudioSession sharedInstance] setActive:YES error:nil];
-    [[AVAudioSession sharedInstance] setCategory: [HXPhotoCommon photoCommon].audioSessionCategory error: nil];
+    self.audioSessionToken += 1;
+    NSInteger token = self.audioSessionToken;
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    AVAudioSessionCategory category = [HXPhotoCommon photoCommon].audioSessionCategory;
+    HXWeakSelf
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        [session setCategory:category error:nil];
+        void (^configurePlayer)(void) = ^{
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (!weakSelf || weakSelf.audioSessionToken != token) {
+                    return;
+                }
+                [weakSelf hx_configurePlayerWithAsset:avAsset];
+            });
+        };
+        if (@available(iOS 27.0, *)) {
+            [session activateWithOptions:AVAudioSessionActivationOptionNone completionHandler:^(BOOL activated, NSError * _Nullable error) {
+                configurePlayer();
+            }];
+        } else {
+            [session setActive:YES error:nil];
+            configurePlayer();
+        }
+    });
+}
+- (void)hx_configurePlayerWithAsset:(AVAsset *)avAsset {
     self.avAsset = avAsset;
     AVPlayerItem *playerItem = [AVPlayerItem playerItemWithAsset:avAsset];
     [self.player replaceCurrentItemWithPlayerItem:playerItem];
@@ -149,6 +174,7 @@
     }
 }
 - (void)cancelPlayer {
+    self.audioSessionToken += 1;
     if (!self.stopCancel && self.videoDownloadTask) {
         [self.videoDownloadTask cancel];
         self.videoDownloadTask = nil;
@@ -169,7 +195,9 @@
         self.videoManualPause = NO;
         [self.player pause];
         self.isPlayer = NO;
-        [self.player seekToTime:kCMTimeZero];
+        [self.player seekToTime:kCMTimeZero completionHandler:^(BOOL finished) {
+            
+        }];
         [self.player cancelPendingPrerolls];
         [self.player.currentItem cancelPendingSeeks];
         [self.player.currentItem.asset cancelLoading];
@@ -182,15 +210,14 @@
     self.stopCancel = NO;
 }
 - (void)pausePlayerAndShowNaviBar {
-    [self.player.currentItem seekToTime:CMTimeMake(0, 1) completionHandler:^(BOOL finished) {
-        if ([HXPhotoCommon photoCommon].videoAutoPlayType == HXVideoAutoPlayTypeOnce) {
-            self.isPlayer = NO;
-            self.playBtn.hidden = NO;
-            return;
-        }
-        [self.player play];
-        self.isPlayer = YES;
-    }];
+    [self.player.currentItem seekToTime:CMTimeMake(0, 1) completionHandler:nil];
+    if ([HXPhotoCommon photoCommon].videoAutoPlayType == HXVideoAutoPlayTypeOnce) {
+        self.isPlayer = NO;
+        self.playBtn.hidden = NO;
+        return;
+    }
+    [self.player play];
+    self.isPlayer = YES;
 }
 - (void)addPlayerObservers {
     self.canRemovePlayerObservers = YES;
@@ -494,8 +521,8 @@
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
-    self.playerLayer.frame = self.bounds;
-    
+    // playerLayer 就是 self.layer。layer.frame 用的是父图层坐标，
+    // 赋成 bounds（原点为 0）会把这个视图的 y 每次布局都拉回 0。
     self.loadingView.hx_centerX = self.hx_w / 2;
     self.loadingView.hx_centerY = self.hx_h / 2;
     

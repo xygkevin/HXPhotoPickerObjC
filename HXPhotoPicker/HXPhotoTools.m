@@ -11,9 +11,8 @@
 #import "UIImage+HXExtension.h"
 #import "HXPhotoManager.h"
 #import <sys/utsname.h>
-#import <MobileCoreServices/MobileCoreServices.h>
-#import <AVFoundation/AVFoundation.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <AVFoundation/AVFoundation.h>
 
 #import <PhotosUI/PhotosUI.h>
 
@@ -99,12 +98,8 @@ NSString *const hx_kKeyContentIdentifier = @"com.apple.quicktime.content.identif
         for (int i = 0 ; i < photos.count ; i++) {
             HXPhotoModel *model = photos[i];
             if (model.type == HXPhotoModelMediaTypeCameraPhoto) {
-                NSData *imageData;
-                if (UIImagePNGRepresentation(model.thumbPhoto)) {
-                    //返回为png图像。
-                    imageData = UIImagePNGRepresentation(model.thumbPhoto);
-                }else {
-                    //返回为JPEG图像。
+                NSData *imageData = UIImagePNGRepresentation(model.thumbPhoto);
+                if (!imageData) {
                     imageData = UIImageJPEGRepresentation(model.thumbPhoto, 1.0);
                 }
                 dataLength += imageData.length;
@@ -143,113 +138,52 @@ NSString *const hx_kKeyContentIdentifier = @"com.apple.quicktime.content.identif
 + (void)requestAuthorization:(UIViewController *)viewController
                         handler:(void (^)(PHAuthorizationStatus status))handler {
     PHAuthorizationStatus status = [self authorizationStatus];
-    if (status == PHAuthorizationStatusAuthorized) {
+    if (status == PHAuthorizationStatusAuthorized || status == PHAuthorizationStatusLimited) {
         if (handler) handler(status);
+        return;
     }
-#ifdef __IPHONE_14_0
-    else if (@available(iOS 14, *)) {
-        if (status == PHAuthorizationStatusLimited) {
-            if (handler) handler(status);
-        }
-#endif
-    else if (status == PHAuthorizationStatusDenied ||
-             status == PHAuthorizationStatusRestricted) {
+    if (status == PHAuthorizationStatusDenied || status == PHAuthorizationStatusRestricted) {
         if (handler) handler(status);
         [self showNoAuthorizedAlertWithViewController:viewController status:status];
-    }else {
-#ifdef __IPHONE_14_0
-        if (@available(iOS 14, *)) {
-            [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelReadWrite handler:^(PHAuthorizationStatus status) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    if (handler) handler(status);
-                    if (status != PHAuthorizationStatusAuthorized &&
-                        status != PHAuthorizationStatusLimited) {
-                        [self showNoAuthorizedAlertWithViewController:viewController status:status];
-                    }else {
-                        [[NSNotificationCenter defaultCenter] postNotificationName:@"HXPhotoRequestAuthorizationCompletion" object:nil];
-                    }
-                });
-            }];
-        }
-#else
-        if (NO) {}
-#endif
-        else {
-            [PHPhotoLibrary requestAuthorization:^(PHAuthorizationStatus status) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    if (handler) handler(status);
-                    if (status != PHAuthorizationStatusAuthorized) {
-                        [self showNoAuthorizedAlertWithViewController:viewController status:status];
-                    }else {
-                        [[NSNotificationCenter defaultCenter] postNotificationName:@"HXPhotoRequestAuthorizationCompletion" object:nil];
-                    }
-                });
-            }];
-        }
+        return;
     }
-#ifdef __IPHONE_14_0
-    }else {
-        [PHPhotoLibrary requestAuthorization:^(PHAuthorizationStatus status) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (handler) handler(status);
-                if (status != PHAuthorizationStatusAuthorized) {
-                    [self showNoAuthorizedAlertWithViewController:viewController status:status];
-                }else {
-                    [[NSNotificationCenter defaultCenter] postNotificationName:@"HXPhotoRequestAuthorizationCompletion" object:nil];
-                }
-            });
-        }];
-    }
-#endif
+    [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelReadWrite handler:^(PHAuthorizationStatus status) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (handler) handler(status);
+            if (status != PHAuthorizationStatusAuthorized && status != PHAuthorizationStatusLimited) {
+                [self showNoAuthorizedAlertWithViewController:viewController status:status];
+            }else {
+                [[NSNotificationCenter defaultCenter] postNotificationName:@"HXPhotoRequestAuthorizationCompletion" object:nil];
+            }
+        });
+    }];
 }
 + (void)showNoAuthorizedAlertWithViewController:(UIViewController *)viewController
                                          status:(PHAuthorizationStatus)status {
     if (!viewController) {
         return;
     }
-#ifdef __IPHONE_14_0
-    if (@available(iOS 14, *)) {
-        if (status == PHAuthorizationStatusLimited) {
-            hx_showAlert(viewController, [NSBundle hx_localizedStringForKey:@"无法访问所有照片"], [NSBundle hx_localizedStringForKey:@"请在设置-隐私-相册中允许访问所有照片"], [NSBundle hx_localizedStringForKey:@"取消"], [NSBundle hx_localizedStringForKey:@"设置"], nil, ^{
-                NSURL *url = [NSURL URLWithString:UIApplicationOpenSettingsURLString];
-                if ([[UIApplication sharedApplication] canOpenURL:url]) {
-                    [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
-                }
-            });
-            return;;
-        }
+    if (status == PHAuthorizationStatusLimited) {
+        hx_showAlert(viewController, [NSBundle hx_localizedStringForKey:@"无法访问所有照片"], [NSBundle hx_localizedStringForKey:@"请在设置-隐私-相册中允许访问所有照片"], [NSBundle hx_localizedStringForKey:@"取消"], [NSBundle hx_localizedStringForKey:@"设置"], nil, ^{
+            NSURL *url = [NSURL URLWithString:UIApplicationOpenSettingsURLString];
+            [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+        });
+        return;;
     }
-#endif
     hx_showAlert(viewController, [NSBundle hx_localizedStringForKey:@"无法访问相册"], [NSBundle hx_localizedStringForKey:@"请在设置-隐私-相册中允许访问相册"], [NSBundle hx_localizedStringForKey:@"取消"], [NSBundle hx_localizedStringForKey:@"设置"], nil, ^{
         NSURL *url = [NSURL URLWithString:UIApplicationOpenSettingsURLString];
-        if ([[UIApplication sharedApplication] canOpenURL:url]) {
-            [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
-        }
+        [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
     });
 }
 
 + (PHAuthorizationStatus)authorizationStatus {
-    PHAuthorizationStatus status;
-#ifdef __IPHONE_14_0
-    if (@available(iOS 14, *)) {
-        status = [PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelReadWrite];
-#else
-    if(NO) {
-#endif
-    }else {
-        status = [PHPhotoLibrary authorizationStatus];
-    }
-    return status;
+    return [PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelReadWrite];
 }
 + (BOOL)authorizationStatusIsLimited {
     PHAuthorizationStatus status = [self authorizationStatus];
-#ifdef __IPHONE_14_0
-    if (@available(iOS 14, *)) {
-        if (status == PHAuthorizationStatusLimited) {
-            return YES;
-        }
+    if (status == PHAuthorizationStatusLimited) {
+        return YES;
     }
-#endif
     return NO;
 }
 + (void)showUnusableCameraAlert:(UIViewController *)vc {
@@ -259,11 +193,8 @@ NSString *const hx_kKeyContentIdentifier = @"com.apple.quicktime.content.identif
 }
 + (void)openSetting {
     NSURL *url = [NSURL URLWithString:UIApplicationOpenSettingsURLString];
-    if ([[UIApplication sharedApplication] canOpenURL:url]) {
-        [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
-    }
+    [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
 }
-    
 + (void)exportEditVideoForAVAsset:(AVAsset *)asset
                         timeRange:(CMTimeRange)timeRange
                         exportPreset:(HXVideoEditorExportPreset)exportPreset
@@ -295,17 +226,23 @@ NSString *const hx_kKeyContentIdentifier = @"com.apple.quicktime.content.identif
             presetName = AVAssetExportPresetMediumQuality;
             break;
     }
-    NSArray *presets = [AVAssetExportSession exportPresetsCompatibleWithAsset:asset];
-    if ([presets containsObject:presetName]) {
-        
+    [AVAssetExportSession determineCompatibilityOfExportPreset:presetName withAsset:asset outputFileType:nil completionHandler:^(BOOL compatible) {
+        if (!compatible) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (failed) {
+                    failed([NSError errorWithDomain:[NSString stringWithFormat:@"该设备不支持:%@",presetName] code:-111 userInfo:nil]);
+                }
+            });
+            return;
+        }
         AVAssetTrack *videoTrack = [asset tracksWithMediaType:AVMediaTypeVideo].firstObject;
         NSTimeInterval videoTotalSeconds = CMTimeGetSeconds(videoTrack.timeRange.duration);
         NSTimeInterval startSeconds = CMTimeGetSeconds(timeRange.start);
         NSTimeInterval timeRangeDuration = CMTimeGetSeconds(timeRange.duration);
+        CMTimeRange exportTimeRange = timeRange;
         if (startSeconds + timeRangeDuration > videoTotalSeconds) {
-            timeRange = CMTimeRangeMake(timeRange.start, CMTimeMakeWithSeconds(videoTotalSeconds - startSeconds, timeRange.duration.timescale));
+            exportTimeRange = CMTimeRangeMake(timeRange.start, CMTimeMakeWithSeconds(videoTotalSeconds - startSeconds, timeRange.duration.timescale));
         }
-        
         NSString *fileName = [[NSString hx_fileName] stringByAppendingString:@".mp4"];
         NSString *fullPathToFile = [NSTemporaryDirectory() stringByAppendingPathComponent:fileName];
         NSURL *videoURL = [NSURL fileURLWithPath:fullPathToFile];
@@ -315,14 +252,16 @@ NSString *const hx_kKeyContentIdentifier = @"com.apple.quicktime.content.identif
         if ([supportedTypeArray containsObject:AVFileTypeMPEG4]) {
             exportSession.outputFileType = AVFileTypeMPEG4;
         }else if (supportedTypeArray.count == 0) {
-            if (failed) {
-                failed([NSError errorWithDomain:@"不支持导出该类型视频" code:-222 userInfo:nil]);
-            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (failed) {
+                    failed([NSError errorWithDomain:@"不支持导出该类型视频" code:-222 userInfo:nil]);
+                }
+            });
             return;
         }else {
             exportSession.outputFileType = [supportedTypeArray objectAtIndex:0];
         }
-        exportSession.timeRange = timeRange;
+        exportSession.timeRange = exportTimeRange;
         exportSession.shouldOptimizeForNetworkUse = YES;
         if (videoQuality > 0) {
             exportSession.fileLengthLimit = [self exportSessionFileLengthLimitWithSeconds:CMTimeGetSeconds(asset.duration) exportPreset:exportPreset videoQuality:videoQuality];
@@ -340,11 +279,7 @@ NSString *const hx_kKeyContentIdentifier = @"com.apple.quicktime.content.identif
                 }
             });
         }];
-    }else {
-        if (failed) {
-            failed([NSError errorWithDomain:[NSString stringWithFormat:@"该设备不支持:%@",presetName] code:-111 userInfo:nil]); 
-        }
-    }
+    }];
 }
 + (NSInteger)exportSessionFileLengthLimitWithSeconds:(CGFloat)seconds
                                         exportPreset:(HXVideoEditorExportPreset)exportPreset
@@ -557,9 +492,71 @@ NSString *const hx_kKeyContentIdentifier = @"com.apple.quicktime.content.identif
     }
     
     return createCollection;
+} 
++ (BOOL)isIphone6 {
+    struct utsname systemInfo;
+    uname(&systemInfo);
+    
+    NSString *platform = [NSString stringWithCString:systemInfo.machine encoding:NSASCIIStringEncoding];
+    if([platform isEqualToString:@"iPhone7,2"]){//6
+        return YES;
+    }
+    if ([platform isEqualToString:@"iPhone8,1"]) {//6s
+        return YES;
+    }
+    if([platform isEqualToString:@"iPhone9,1"] || [platform isEqualToString:@"iPhone9,3"]) {//7
+        return YES;
+    }
+    if([platform isEqualToString:@"iPhone10,1"] || [platform isEqualToString:@"iPhone10,4"]) {//8
+        return YES;
+    }
+    return NO;
 }
 
-
++ (BOOL)platform {
+    struct utsname systemInfo;
+    uname(&systemInfo);
+    
+    NSString *platform = [NSString stringWithCString:systemInfo.machine encoding:NSASCIIStringEncoding];
+    BOOL have = NO;
+    if ([platform isEqualToString:@"iPhone8,1"]) { // iphone6s
+        have = YES;
+    }else if ([platform isEqualToString:@"iPhone8,2"]) { // iphone6s plus
+        have = YES;
+    }else if ([platform isEqualToString:@"iPhone9,1"]) { // iphone7
+        have = YES;
+    }else if ([platform isEqualToString:@"iPhone9,2"]) { // iphone7 plus
+        have = YES;
+    }else if ([platform isEqualToString:@"iPhone10,1"]) { // iphone7 plus
+        have = YES;
+    }else if ([platform isEqualToString:@"iPhone10,2"]) { // iphone7 plus
+        have = YES;
+    }else if ([platform isEqualToString:@"iPhone10,3"]) { // iphone7 plus
+        have = YES;
+    }else if ([platform isEqualToString:@"iPhone10,4"]) { // iphone7 plus
+        have = YES;
+    }else if ([platform isEqualToString:@"iPhone10,5"]) { // iphone7 plus
+        have = YES;
+    }else if ([platform isEqualToString:@"iPhone10,6"]) { // iphone7 plus
+        have = YES;
+    } 
+    return have;
+}
++ (BOOL)isIphone12Mini {
+    struct utsname systemInfo;
+    uname(&systemInfo);
+    
+    NSString *platform = [NSString stringWithCString:systemInfo.machine encoding:NSASCIIStringEncoding];
+    if([platform isEqualToString:@"iPhone13,1"]) {
+        return YES;
+    }else if ([platform isEqualToString:@"x86_64"] || [platform isEqualToString:@"i386"] || [platform isEqualToString:@"arm64"]) {
+        CGSize size = HXCurrentScreenSize();
+        CGFloat width = MIN(size.width, size.height);
+        CGFloat height = MAX(size.width, size.height);
+        return !HX_UI_IS_IPAD && fabs(width - 360.f) < 1.f && fabs(height - 780.f) < 1.f;
+    }
+    return NO;
+}
 + (BOOL)isRTLLanguage
 {
     return [NSLocale characterDirectionForLanguage:[[NSLocale currentLocale] objectForKey:NSLocaleLanguageCode]] == NSLocaleLanguageDirectionRightToLeft;
@@ -727,7 +724,6 @@ NSString *const hx_kKeyContentIdentifier = @"com.apple.quicktime.content.identif
                 TargetWriteFilePath:(NSURL *)finalJPGPath
                          completion:(void (^ _Nullable)(BOOL success))completion {
     NSString * assetIdentifier = [HXPhotoCommon photoCommon].UUIDString;
-//    CGImageDestinationRef dest = CGImageDestinationCreateWithURL((CFURLRef)finalJPGPath, kUTTypeJPEG, 1, nil);
     CGImageDestinationRef dest = CGImageDestinationCreateWithURL((CFURLRef)finalJPGPath, (__bridge CFStringRef)UTTypeJPEG.identifier, 1, nil);
     if (!dest) {
         if (completion) {
@@ -1001,92 +997,7 @@ NSString *const hx_kKeyContentIdentifier = @"com.apple.quicktime.content.identif
 }
     
     
-+ (CGFloat)navStatusBarHeight {
-    UIStatusBarManager *statusBarManager = ((UIWindowScene *)[UIApplication sharedApplication].connectedScenes.allObjects.firstObject).statusBarManager;
-    return statusBarManager.statusBarFrame.size.height;
++ (CGFloat)getStatusBarHeight {
+    return HXStatusBarHeightValue();
 }
-    
-+ (CGFloat)navBarHeight {
-    CGFloat height = 44;
-    if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad) {
-        height = 50;
-    }
-    return [self navStatusBarHeight] + height;
-}
-    
-+ (NSString *)deviceModel {
-    struct utsname systemInfo;
-    uname(&systemInfo);
-    return [NSString stringWithCString:systemInfo.machine encoding:NSUTF8StringEncoding];
-}
-    
-    /// 凹口屏幕
-+ (BOOL)isNotchScreen {
-    if ([UIDevice currentDevice].userInterfaceIdiom != UIUserInterfaceIdiomPhone) {
-        return NO;
-    }
-    NSString *model = [self deviceModel];
-    NSArray *notchDevices = @[
-        @"iPhone10,3", // iPhone X (GSM)
-        @"iPhone10,6", // iPhone X (Global)
-        @"iPhone11,2", // iPhone XS
-        @"iPhone11,4", // iPhone XS Max (China)
-        @"iPhone11,6", // iPhone XS Max
-        @"iPhone11,8", // iPhone XR
-        @"iPhone12,1", // iPhone 11
-        @"iPhone12,3", // iPhone 11 Pro
-        @"iPhone12,5", // iPhone 11 Pro Max
-        @"iPhone13,1", // iPhone 12 mini
-        @"iPhone13,2", // iPhone 12
-        @"iPhone13,3", // iPhone 12 Pro
-        @"iPhone13,4", // iPhone 12 Pro Max
-        @"iPhone14,4", // iPhone 13 mini
-        @"iPhone14,5", // iPhone 13
-        @"iPhone14,2", // iPhone 13 Pro
-        @"iPhone14,3", // iPhone 13 Pro Max
-        @"iPhone14,7", // iPhone 14
-        @"iPhone14,8", // iPhone 14 Plus
-    ];
-    return [notchDevices containsObject:model];
-}
-    
-    /// 药丸屏幕
-+ (BOOL)isPillScreen {
-    if ([UIDevice currentDevice].userInterfaceIdiom != UIUserInterfaceIdiomPhone) {
-        return NO;
-    }
-    NSString *model = [self deviceModel];
-    NSArray *pillDevices = @[
-        @"iPhone15,2", // iPhone 14 Pro
-        @"iPhone15,3", // iPhone 14 Pro Max
-        @"iPhone15,4", // iPhone 15
-        @"iPhone15,5", // iPhone 15 Plus
-        @"iPhone16,1", // iPhone 15 Pro
-        @"iPhone16,2", // iPhone 15 Pro Max
-        @"iPhone17,3", // iPhone 16
-        @"iPhone17,4", // iPhone 16 Plus
-        @"iPhone17,1", // iPhone 16 Pro
-        @"iPhone17,2"  // iPhone 16 Pro Max
-    ];
-    return [pillDevices containsObject:model];
-}
-    
-    /// 全面屏幕(凹口屏幕 + 药丸屏幕)
-+ (BOOL)isFullScreen {
-    return [self isNotchScreen] || [self isPillScreen];
-}
-    
-    /// 传统屏幕(iPhoneX之前的直角屏)
-+ (BOOL)isTraditionalScreen {
-    return ![self isFullScreen];
-}
-    
-+ (UIWindowScene * _Nullable)keyWindowScene {
-    return (UIWindowScene *)[UIApplication sharedApplication].connectedScenes.anyObject;
-}
-    
-+ (UIWindow * _Nullable)keyWindow {
-    return [self keyWindowScene].keyWindow;
-}
-    
 @end

@@ -8,7 +8,6 @@
 
 #import "HXMECancelBlock.h"
 #import <ImageIO/ImageIO.h>
-#import <MobileCoreServices/UTCoreTypes.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
  hx_me_dispatch_cancelable_block_t hx_dispatch_block_t(NSTimeInterval delay, void(^block)(void))
@@ -57,7 +56,7 @@ CGRect HXMediaEditProundRect(CGRect rect)
 
 
 __attribute__((overloadable)) NSData * HX_UIImagePNGRepresentation(UIImage *image) {
-    return HX_UIImageRepresentation(image, (__bridge CFStringRef)UTTypeJPEG.identifier, nil);
+    return HX_UIImageRepresentation(image, (__bridge CFStringRef)UTTypePNG.identifier, nil);
 }
 
 __attribute__((overloadable)) NSData * HX_UIImageJPEGRepresentation(UIImage *image) {
@@ -209,7 +208,7 @@ CGImageRef HX_CGImageScaleDecodedFromCopy(CGImageRef imageRef, CGSize size, UIVi
             height = roundf(height*radio);
         }
         
-        CGImageAlphaInfo alphaInfo = CGImageGetAlphaInfo(imageRef) & kCGBitmapAlphaInfoMask;
+        CGImageAlphaInfo alphaInfo = CGImageGetAlphaInfo(imageRef);
         BOOL hasAlpha = NO;
         if (alphaInfo == kCGImageAlphaPremultipliedLast ||
             alphaInfo == kCGImageAlphaPremultipliedFirst ||
@@ -221,7 +220,7 @@ CGImageRef HX_CGImageScaleDecodedFromCopy(CGImageRef imageRef, CGSize size, UIVi
         CGAffineTransform transform = HX_CGAffineTransformExchangeOrientation(orientation, CGSizeMake(width, height));
         // BGRA8888 (premultiplied) or BGRX8888
         CGBitmapInfo bitmapInfo = kCGBitmapByteOrder32Host;
-        bitmapInfo |= hasAlpha ? kCGImageAlphaPremultipliedFirst : kCGImageAlphaNoneSkipFirst;
+        bitmapInfo |= (CGBitmapInfo)(hasAlpha ? kCGImageAlphaPremultipliedFirst : kCGImageAlphaNoneSkipFirst);
         CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
         CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, colorSpace, bitmapInfo);
         CGColorSpaceRelease(colorSpace);

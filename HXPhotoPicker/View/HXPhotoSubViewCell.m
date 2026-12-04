@@ -28,25 +28,19 @@
 @end
 
 @implementation HXPhotoSubViewCell
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            if (self.model.type == HXPhotoModelMediaTypeCamera) {
-                if ([HXPhotoCommon photoCommon].isDark) {
-                    self.imageView.image = self.model.previewPhoto;
-                }else {
-                    self.imageView.image = self.model.thumbPhoto;
-                }
-            }
+- (void)hx_updateColorAppearance {
+    if (self.model.type == HXPhotoModelMediaTypeCamera) {
+        if ([HXPhotoCommon photoCommon].isDark) {
+            self.imageView.image = self.model.previewPhoto;
+        }else {
+            self.imageView.image = self.model.thumbPhoto;
         }
     }
-#endif
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         [self setup];
     }
     return self;

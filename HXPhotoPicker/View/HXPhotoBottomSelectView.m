@@ -107,6 +107,8 @@
 @property (assign, nonatomic) BOOL tableViewDidScroll;
 @property (strong, nonatomic) HXPhotoBottomSelectViewCell *currentSelectCell;
 @property (assign, nonatomic) BOOL shouldHidden;
+@property (assign, nonatomic) BOOL orientationDismissEnabled;
+@property (assign, nonatomic) BOOL updatingCancelButton;
 @end
 
 @implementation HXPhotoBottomSelectView
@@ -124,7 +126,7 @@
                              cancelTitle:(NSString * _Nullable)cancelTitle
                         selectCompletion:(void (^ _Nullable)(NSInteger index, HXPhotoBottomViewModel *model))selectCompletion
                              cancelClick:(void (^ _Nullable)(void))cancelClick {
-    HXPhotoBottomSelectView *selectView = [[HXPhotoBottomSelectView alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    HXPhotoBottomSelectView *selectView = [[HXPhotoBottomSelectView alloc] initWithFrame:HXCurrentScreenBounds()];
     selectView.tableHeaderView = headerView;
     selectView.adaptiveDarkness = YES;
     selectView.cancelTitle = cancelTitle;
@@ -132,7 +134,7 @@
     selectView.cancelClick = cancelClick;
     selectView.showTopLineView = showTopLineView;
     selectView.modelArray = models;
-    [[HXPhotoTools keyWindow] addSubview:selectView];
+    [[UIView hx_currentKeyWindow] addSubview:selectView];
     [selectView showView];
     return selectView;
 }
@@ -162,6 +164,7 @@
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         self.showViewCompletion = NO;
         self.tableViewDidScroll = NO;
         self.panPointY = 0;
@@ -176,7 +179,12 @@
         [self addSubview:self.contentView];
         [self.contentView hx_radiusWithRadius:10 corner:UIRectCornerTopLeft | UIRectCornerTopRight];
         [self.tableView hx_radiusWithRadius:10 corner:UIRectCornerTopLeft | UIRectCornerTopRight];
-        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationChanged:) name:UIApplicationDidChangeStatusBarOrientationNotification object:nil];
+        self.orientationDismissEnabled = NO;
+        [[UIDevice currentDevice] beginGeneratingDeviceOrientationNotifications];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationChanged:) name:UIDeviceOrientationDidChangeNotification object:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.orientationDismissEnabled = YES;
+        });
     }
     return self;
 }
@@ -281,6 +289,12 @@
     }
 }
 - (void)deviceOrientationChanged:(NSNotification *)notify {
+    if (!self.orientationDismissEnabled) {
+        return;
+    }
+    if (!UIDeviceOrientationIsValidInterfaceOrientation(UIDevice.currentDevice.orientation)) {
+        return;
+    }
     [self didCancelBtnClick:self.cancelBtn];
 }
 - (void)setModelArray:(NSArray *)modelArray {
@@ -309,7 +323,9 @@
 - (void)setCancelTitle:(NSString *)cancelTitle {
     _cancelTitle = cancelTitle;
     cancelTitle = cancelTitle ?: [NSBundle hx_localizedStringForKey:@"取消"];
-    [self.cancelBtn setTitle:cancelTitle forState:UIControlStateNormal];
+    UIButtonConfiguration *configuration = self.cancelBtn.configuration;
+    configuration.title = cancelTitle;
+    self.cancelBtn.configuration = configuration;
 }
 - (void)recalculateHeight {
     CGFloat height = self.tableView.tableHeaderView.hx_h + self.tableView.tableFooterView.hx_h;
@@ -341,9 +357,9 @@
     self.contentView.hx_h = CGRectGetMaxY(self.footerCancelView.frame);
     self.contentViewHeight = self.contentView.hx_h;
     [self.tableView reloadData];
-//    if (self.showViewCompletion) {
-        [self resetContentViewFrame];
-//    }
+    [self.contentView hx_radiusWithRadius:10 corner:UIRectCornerTopLeft | UIRectCornerTopRight];
+    [self.tableView hx_radiusWithRadius:10 corner:UIRectCornerTopLeft | UIRectCornerTopRight];
+    [self resetContentViewFrame];
 }
 - (void)resetContentViewFrame {
     if (self.contentView.hx_y != self.hx_h - self.contentViewHeight) {
@@ -425,24 +441,26 @@
         _footerCancelView.userInteractionEnabled = YES;
         [_footerCancelView addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(hideView)]];
         self.cancelBtn.frame = CGRectMake(0, 0, self.hx_w, _footerCancelView.hx_h);
-        self.cancelBtn.titleEdgeInsets = UIEdgeInsetsMake(-hxBottomMargin, 0, 0, 0);
+        [self updateCancelButtonAppearance];
     }
     return _footerCancelView;
 }
 - (UIButton *)cancelBtn {
     if (!_cancelBtn) {
-        _cancelBtn = [HXAlbumTitleButton buttonWithType:UIButtonTypeCustom];
-        [_cancelBtn setTitle:[NSBundle hx_localizedStringForKey:@"取消"] forState:UIControlStateNormal];
-        _cancelBtn.titleLabel.font = [UIFont hx_helveticaNeueOfSize:17];;
+        UIButtonConfiguration *configuration = [UIButtonConfiguration plainButtonConfiguration];
+        configuration.title = [NSBundle hx_localizedStringForKey:@"取消"];
+        configuration.contentInsets = NSDirectionalEdgeInsetsMake(0, 0, hxBottomMargin, 0);
+        configuration.background.backgroundColor = [UIColor clearColor];
+        configuration.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
+            NSMutableDictionary *attributes = [incoming mutableCopy];
+            attributes[NSFontAttributeName] = [UIFont hx_helveticaNeueOfSize:17];
+            return attributes;
+        };
+        _cancelBtn = [HXAlbumTitleButton buttonWithConfiguration:configuration primaryAction:nil];
         [_cancelBtn addTarget:self action:@selector(didCancelBtnClick:) forControlEvents:UIControlEventTouchUpInside];
         HXWeakSelf
         _cancelBtn.highlightedBlock = ^(BOOL highlighted) {
-            if (highlighted) {
-                BOOL isDark = weakSelf.adaptiveDarkness ? [HXPhotoCommon photoCommon].isDark : NO;
-                [weakSelf.cancelBtn setBackgroundColor:isDark ? [UIColor colorWithRed:0.125 green:0.125 blue:0.125 alpha:1] : [UIColor hx_colorWithHexStr:@"#E5E5E5"]];
-            }else {
-                [weakSelf.cancelBtn setBackgroundColor:[UIColor clearColor]];
-            }
+            [weakSelf updateCancelButtonAppearance];
         };
     }
     return _cancelBtn;
@@ -517,16 +535,21 @@
         }
     }
 }
-- (void)traitCollectionDidChange:(nullable UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            [self changeColor];
-        }
+- (void)hx_updateColorAppearance {
+    [self changeColor];
+}
+- (void)updateCancelButtonAppearance {
+    if (self.updatingCancelButton) {
+        return;
     }
-#endif
+    self.updatingCancelButton = YES;
+    BOOL isDark = self.adaptiveDarkness ? [HXPhotoCommon photoCommon].isDark : NO;
+    UIButtonConfiguration *configuration = self.cancelBtn.configuration ?: [UIButtonConfiguration plainButtonConfiguration];
+    configuration.contentInsets = NSDirectionalEdgeInsetsMake(0, 0, hxBottomMargin, 0);
+    configuration.baseForegroundColor = isDark ? [UIColor whiteColor] : [UIColor colorWithRed:32.f / 255.f green:32.f / 255.f blue:32.f / 255.f alpha:1];
+    configuration.background.backgroundColor = self.cancelBtn.isHighlighted ? (isDark ? [UIColor colorWithRed:0.125 green:0.125 blue:0.125 alpha:1] : [UIColor hx_colorWithHexStr:@"#E5E5E5"]) : [UIColor clearColor];
+    self.cancelBtn.configuration = configuration;
+    self.updatingCancelButton = NO;
 }
 - (void)changeColor {
     BOOL isDark = self.adaptiveDarkness ? [HXPhotoCommon photoCommon].isDark : NO;
@@ -534,12 +557,7 @@
     self.contentView.backgroundColor = isDark ? [UIColor hx_colorWithHexStr:@"#1E1E1E"] : [UIColor colorWithRed:0.95 green:0.95 blue:0.95 alpha:1];
     self.tableView.backgroundColor = isDark ? [UIColor hx_colorWithHexStr:@"#2D2D2D"] : [UIColor whiteColor];
     self.footerCancelView.backgroundColor = isDark ? [UIColor hx_colorWithHexStr:@"#2D2D2D"] : [UIColor whiteColor];
-    [self.cancelBtn setTitleColor:isDark ? [UIColor whiteColor] : [UIColor colorWithRed:32.f/255.f green:32.f/255.f blue:32.f/255.f alpha:1] forState:UIControlStateNormal];
-    if (self.cancelBtn.isHighlighted) {
-        [self.cancelBtn setBackgroundColor:isDark ? [UIColor colorWithRed:0.125 green:0.125 blue:0.125 alpha:1] : [UIColor hx_colorWithHexStr:@"#E5E5E5"]];
-    }else {
-        [self.cancelBtn setBackgroundColor:[UIColor clearColor]];
-    }
+    [self updateCancelButtonAppearance];
     self.topView.backgroundColor = self.footerCancelView.backgroundColor;
     self.lineView.backgroundColor = isDark ? [UIColor whiteColor] : [UIColor lightGrayColor];
 }
@@ -562,6 +580,7 @@
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
     self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         self.selectedBackgroundView = self.cellSelectBgView;
         [self.contentView addSubview:self.selectBgView];
         [self.contentView addSubview:self.titleLb];
@@ -610,12 +629,9 @@
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.hx_interfaceOrientation;
     BOOL isLandscape = orientation == UIInterfaceOrientationLandscapeLeft || orientation == UIInterfaceOrientationLandscapeRight;
     CGFloat margin = isLandscape ? hxBottomMargin + 10 : 10;
-    if (HX_IS_IPhoneX_All) {
-//        margin += 10;
-    }
     if (self.model.subTitle.length) {
         self.titleLb.hx_x = 10;
         self.titleLb.hx_w = self.hx_w - margin * 2;
@@ -693,14 +709,7 @@
     self.lineView.backgroundColor = isDark ? [UIColor hx_colorWithHexStr:@"#1E1E1E"] : self.model.lineColor;
     self.subTitleLb.textColor = isDark ? self.model.subTitleDarkColor : self.model.subTitleColor;
 }
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            [self changeColor];
-        }
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self changeColor];
 }
 @end

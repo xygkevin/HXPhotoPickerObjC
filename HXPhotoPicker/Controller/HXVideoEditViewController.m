@@ -8,11 +8,15 @@
 
 #import "HXVideoEditViewController.h"
 #import "HXPhotoEditTransition.h"
+#import "UIView+HXExtension.h"
 
 #define hxValidRectX 30
 #define hxImageWidth 8
-#define hxVideoY ([HXPhotoTools keyWindowScene].interfaceOrientation == UIInterfaceOrientationLandscapeLeft || [HXPhotoTools keyWindowScene].interfaceOrientation == UIInterfaceOrientationLandscapeRight) ? 10 : hxTopMargin + 10
 #define hxCollectionViewY 25
+
+static CGFloat hxVideoY(UIView *view) {
+    return (view.hx_interfaceOrientation == UIInterfaceOrientationLandscapeLeft || view.hx_interfaceOrientation == UIInterfaceOrientationLandscapeRight) ? 10 : hxTopMargin + 10;
+}
 
 @interface HXVideoEditViewController ()
 <
@@ -39,11 +43,7 @@ HXVideoEditBottomViewDelegate
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    [self.navigationController setNavigationBarHidden:YES];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-    [[UIApplication sharedApplication] setStatusBarHidden:YES withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+    [self setNeedsStatusBarAppearanceUpdate];
 }
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
@@ -52,7 +52,6 @@ HXVideoEditBottomViewDelegate
         [self.downloadTask cancel];
     }
     [[PHImageManager defaultManager] cancelImageRequest:self.requestId];
-    [self.navigationController setNavigationBarHidden:NO];
 }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
@@ -104,8 +103,6 @@ HXVideoEditBottomViewDelegate
     
     [self setupUI];
     [self changeSubviewFrame];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationChanged:) name:UIApplicationDidChangeStatusBarOrientationNotification object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationWillChanged:) name:UIApplicationWillChangeStatusBarOrientationNotification object:nil];
     
     
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appResignActive) name:UIApplicationWillResignActiveNotification object:nil];
@@ -126,13 +123,13 @@ HXVideoEditBottomViewDelegate
     }
 }
 - (CGRect)getVideoRect {
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.view.hx_interfaceOrientation;
     CGFloat bottomMargin = hxBottomMargin;
     if (orientation == UIInterfaceOrientationLandscapeLeft || orientation == UIInterfaceOrientationLandscapeRight) {
         bottomMargin = 0;
     }
     CGFloat bottomH = hxCollectionViewY + self.itemHeight + 5 + 50;
-    CGFloat videoH = self.view.hx_h - bottomH - (hxVideoY) - bottomMargin;
+    CGFloat videoH = self.view.hx_h - bottomH - (hxVideoY(self.view)) - bottomMargin;
     CGFloat videoW = self.view.hx_w - hxValidRectX * 2;
     CGFloat width = videoW;
     CGFloat height = videoH;
@@ -149,10 +146,10 @@ HXVideoEditBottomViewDelegate
         h = imgHeight;
     }
     
-    return CGRectMake(hxValidRectX + (videoW - w) / 2, hxVideoY + (videoH - h) / 2, w, h);
+    return CGRectMake(hxValidRectX + (videoW - w) / 2, hxVideoY(self.view) + (videoH - h) / 2, w, h);
 }
 - (void)changeSubviewFrame {
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.view.hx_interfaceOrientation;
     CGFloat itemH = self.itemHeight;
     CGFloat bottomMargin = hxBottomMargin;
     CGFloat bottomX = 0;
@@ -276,6 +273,13 @@ HXVideoEditBottomViewDelegate
     self.bottomView.endTimeLb.text = [HXPhotoTools transformVideoTimeToString:endSecond];
     self.bottomView.totalTimeLb.text = [HXPhotoTools transformVideoTimeToString:videoRect];
     [self.bottomView updateTimeLbsFrame];
+}
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+    [self deviceOrientationWillChanged:nil];
+    [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+        [self deviceOrientationChanged:nil];
+    }];
 }
 - (void)deviceOrientationChanged:(NSNotification *)notify {
     self.orientationDidChange = YES;
@@ -902,13 +906,7 @@ HXEditFrameViewDelegate
         _collectionView.backgroundColor = [UIColor clearColor];
         _collectionView.showsHorizontalScrollIndicator = NO;
         [_collectionView registerClass:[HXVideoEditBottomViewCell class] forCellWithReuseIdentifier:@"CellId"];
-#ifdef __IPHONE_11_0
-        if (@available(iOS 11.0, *)) {
-            _collectionView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-#else
-            if ((NO)) {
-#endif
-            }
+        _collectionView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     }
     return _collectionView;
 }

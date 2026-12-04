@@ -13,6 +13,7 @@
 #import "HXPhotoManager.h"
 #import <MediaPlayer/MediaPlayer.h>
 #import "UIImage+HXExtension.h"
+#import "UIView+HXExtension.h"
 #import "HXPhotoCustomNavigationBar.h"
 #import "UIViewController+HXExtension.h"
 #import "HXCameraBottomView.h"
@@ -44,8 +45,7 @@ CLLocationManagerDelegate
 @property (strong, nonatomic) CLLocationManager *locationManager;
 @property (strong, nonatomic) CLLocation *location;
 @property (strong, nonatomic) UIVisualEffectView *effectView;
-@property (strong, nonatomic) UINavigationBar *customNavigationBar;
-@property (strong, nonatomic) UINavigationItem *navItem;
+@property (strong, nonatomic) HXPhotoCustomNavigationBar *customNavigationBar;
 
 @property (assign, nonatomic) CGFloat currentZoomFacto;
 @property (strong, nonatomic) UIView *bottomToolsView;
@@ -103,7 +103,7 @@ CLLocationManagerDelegate
 //    }
     self.view.backgroundColor = [UIColor blackColor];
     if (self.manager.configuration.cameraCanLocation && HX_ALLOW_LOCATION) {
-        if (self.locationManager.authorizationStatus != kCLAuthorizationStatusDenied) {
+        if ([self.locationManager authorizationStatus] != kCLAuthorizationStatusDenied) {
             [self.locationManager startUpdatingLocation];
         }
     }
@@ -158,24 +158,12 @@ CLLocationManagerDelegate
     [self changeSubviewFrame];
     
     [self.view addSubview:self.customNavigationBar];
-    
+    self.customNavigationBar.transparentBackground = YES;
+    self.customNavigationBar.tintColor = [UIColor whiteColor];
     if (self.manager.configuration.navigationBar) {
         self.manager.configuration.navigationBar(self.customNavigationBar, self);
     }
-    self.customNavigationBar.translucent = YES;
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applicationBecomeActive) name:UIApplicationWillEnterForegroundNotification object:nil];
-    
-    if (@available(iOS 13.0, *)) {
-        UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
-        appearance.shadowImage = [[UIImage alloc] init];
-        appearance.shadowColor = [UIColor clearColor];
-        appearance.titleTextAttributes = self.customNavigationBar.titleTextAttributes;
-        appearance.backgroundEffect = nil;
-        self.customNavigationBar.standardAppearance = appearance;
-        if (@available(iOS 15.0, *)) {
-            self.customNavigationBar.scrollEdgeAppearance = appearance;
-        }
-    }
 }
 - (void)applicationBecomeActive {
     if (self.addAudioInputComplete) {
@@ -256,9 +244,8 @@ CLLocationManagerDelegate
     self.previewView.tapToFocusEnabled = self.cameraController.cameraSupportsTapToFocus;
     self.previewView.tapToExposeEnabled = self.cameraController.cameraSupportsTapToExpose;
     
-    UIBarButtonItem *rightBtn1 = [[UIBarButtonItem alloc] initWithCustomView:self.changeCameraBtn];
     if ([self.cameraController canSwitchCameras] && [self.cameraController cameraHasFlash]) {
-        self.navItem.rightBarButtonItems = @[rightBtn1];
+        [self.customNavigationBar hx_setRightCustomView:self.changeCameraBtn];
     }
     
     self.previewView.maxScale = [self.cameraController maxZoomFactor];
@@ -282,9 +269,7 @@ CLLocationManagerDelegate
                     [weakSelf.view hx_showImageHUDText:[NSBundle hx_localizedStringForKey:@"麦克风添加失败，录制视频会没有声音哦!"]];
                 }, ^{
                     NSURL *url = [NSURL URLWithString:UIApplicationOpenSettingsURLString];
-                    if ([[UIApplication sharedApplication] canOpenURL:url]) {
-                        [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
-                    }
+                    [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
                 });
             }
         });
@@ -294,15 +279,23 @@ CLLocationManagerDelegate
     self.previewView.pinchToZoomEnabled = [self.cameraController cameraSupportsZoom];
 }
 - (void)changeSubviewFrame {
+    UIEdgeInsets safe = self.view.safeAreaInsets;
+    if (UIEdgeInsetsEqualToEdgeInsets(safe, UIEdgeInsetsZero)) {
+        safe = HXCurrentSafeAreaInsets();
+    }
+    BOOL hasSafeArea = !HX_UI_IS_IPAD && (safe.top > 20 || safe.bottom > 0 || safe.left > 0 || safe.right > 0);
     self.customNavigationBar.frame = CGRectMake(0, self.previewView.hx_y, self.view.hx_w, hxNavigationBarHeight);
-    if (!HX_IS_IPhoneX_All) {
+    if (!hasSafeArea) {
         self.customNavigationBar.hx_y = self.previewView.hx_y + 10;
         self.topView.frame = self.customNavigationBar.frame;
         self.topView.hx_y = -10;
+    }else {
+        self.customNavigationBar.hx_y = MAX(self.previewView.hx_y - MIN(MAX(safe.top, 40), 59), 0);
+        self.topView.frame = self.customNavigationBar.frame;
     }
     self.topMaskLayer.frame = self.topView.bounds;
-    if (HX_IS_IPhoneX_All) {
-        self.bottomView.frame = CGRectMake(0, self.view.hx_h - 100 - self.previewView.hx_y, self.view.hx_w, 130);
+    if (hasSafeArea) {
+        self.bottomView.frame = CGRectMake(0, self.view.hx_h - 100 - MAX(self.previewView.hx_y, safe.bottom), self.view.hx_w, 130);
     }else {
         self.bottomView.frame = CGRectMake(0, self.view.hx_h - 130 - self.previewView.hx_y, self.view.hx_w, 130);
     }
@@ -312,19 +305,11 @@ CLLocationManagerDelegate
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    [self.navigationController setNavigationBarHidden:YES];
-    [self.customNavigationBar setBackgroundColor:[UIColor clearColor]];
-    [self.customNavigationBar setShadowImage:[[UIImage alloc] init]];
-    [self.customNavigationBar setBackgroundImage:[[UIImage alloc] init] forBarMetrics:UIBarMetricsDefault];
-    [self.customNavigationBar setTintColor:[UIColor whiteColor]];
-    [self.customNavigationBar setBarTintColor:nil];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-    [[UIApplication sharedApplication] setStatusBarHidden:YES withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+    self.customNavigationBar.transparentBackground = YES;
+    self.customNavigationBar.tintColor = [UIColor whiteColor];
+    [self setNeedsStatusBarAppearanceUpdate];
     AVCaptureConnection *previewLayerConnection = [(AVCaptureVideoPreviewLayer *)self.previewView.previewLayer connection];
-    if ([previewLayerConnection isVideoOrientationSupported])
-        [previewLayerConnection setVideoOrientation:(AVCaptureVideoOrientation)[HXPhotoTools keyWindowScene].interfaceOrientation];
+    HXApplyCaptureVideoOrientation(previewLayerConnection, (AVCaptureVideoOrientation)self.view.hx_interfaceOrientation);
     
     [self preferredStatusBarUpdateAnimation];
     if (self.manager.viewWillAppear) {
@@ -333,10 +318,7 @@ CLLocationManagerDelegate
 }
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-    [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+    [self setNeedsStatusBarAppearanceUpdate];
     [self.cameraController stopMontionUpdate];
     [self preferredStatusBarUpdateAnimation];
     if (self.manager.viewWillDisappear) {
@@ -345,7 +327,6 @@ CLLocationManagerDelegate
 }
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-    [self.navigationController setNavigationBarHidden:YES];
     [self.cameraController startMontionUpdate];
     if (self.manager.viewDidAppear) {
         self.manager.viewDidAppear(self);
@@ -470,7 +451,7 @@ CLLocationManagerDelegate
     [self stopTimer];
     [self.cameraController stopMontionUpdate];
     [self.cameraController stopSession];
-    self.cameraController.flashMode = 0;
+    self.cameraController.flashMode = AVCaptureFlashModeOff;
     self.cameraController.torchMode = 0;
     if ([self.delegate respondsToSelector:@selector(customCameraViewController:didDone:)]) {
         [self.delegate customCameraViewController:self didDone:model];
@@ -670,6 +651,7 @@ CLLocationManagerDelegate
     self.changeCameraBtn.hidden = YES;
     self.bottomView.hidden = YES;
     self.cancelBtn.hidden = YES;
+    [self.customNavigationBar setNeedsLayout];
 }
 - (void)playViewAnimateCompletion {
     if (self.bottomView.inTranscribe) {
@@ -689,21 +671,16 @@ CLLocationManagerDelegate
 - (void)pinchGestureScale:(CGFloat)scale {
     [self.cameraController setZoomValue:scale];
 }
-- (UINavigationBar *)customNavigationBar {
+- (HXPhotoCustomNavigationBar *)customNavigationBar {
     if (!_customNavigationBar) {
-        _customNavigationBar = [[UINavigationBar alloc] init];
+        _customNavigationBar = [[HXPhotoCustomNavigationBar alloc] init];
         _customNavigationBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        _customNavigationBar.shadowImage = [[UIImage alloc] init];
-        [_customNavigationBar pushNavigationItem:self.navItem animated:NO];
+        _customNavigationBar.transparentBackground = YES;
+        _customNavigationBar.tintColor = [UIColor whiteColor];
+        [_customNavigationBar hx_setLeftCustomView:self.cancelBtn];
+        self.hx_navigationBar = _customNavigationBar;
     }
     return _customNavigationBar;
-}
-- (UINavigationItem *)navItem {
-    if (!_navItem) {
-        _navItem = [[UINavigationItem alloc] init];
-        _navItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:self.cancelBtn];
-    }
-    return _navItem;
 }
 - (HXCustomPreviewView *)previewView {
     if (!_previewView) {
@@ -910,20 +887,18 @@ CLLocationManagerDelegate
 }
 - (void)didVideoCropBtnClick {
     [self.playVideoView.playerLayer.player pause];
+    [self.playVideoView.playerLayer.player.currentItem seekToTime:CMTimeMake(0, 1) completionHandler:nil];
     HXWeakSelf
-    [self.playVideoView.playerLayer.player.currentItem seekToTime:CMTimeMake(0, 1) completionHandler:^(BOOL finished) {
-        HXStrongSelf
-        [strongSelf hx_presentVideoEditViewControllerWithManager:self.manager videoURL:self.videoURL done:^(HXPhotoModel *beforeModel, HXPhotoModel *afterModel, HXVideoEditViewController *viewController) {
-            [strongSelf doneCompleteWithModel:afterModel];
-            BOOL cameraFinishDismissAnimated = strongSelf.manager.cameraFinishDismissAnimated;
-            [strongSelf.presentingViewController dismissViewControllerAnimated:cameraFinishDismissAnimated completion:^{
-                if ([strongSelf.delegate respondsToSelector:@selector(customCameraViewControllerFinishDismissCompletion:)]) {
-                    [strongSelf.delegate customCameraViewControllerFinishDismissCompletion:strongSelf];
-                }
-            }];
-        } cancel:^(HXVideoEditViewController *viewController) {
-            [strongSelf.playVideoView.playerLayer.player play];
+    [self hx_presentVideoEditViewControllerWithManager:self.manager videoURL:self.videoURL done:^(HXPhotoModel *beforeModel, HXPhotoModel *afterModel, HXVideoEditViewController *viewController) {
+        [weakSelf doneCompleteWithModel:afterModel];
+        BOOL cameraFinishDismissAnimated = weakSelf.manager.cameraFinishDismissAnimated;
+        [weakSelf.presentingViewController dismissViewControllerAnimated:cameraFinishDismissAnimated completion:^{
+            if ([weakSelf.delegate respondsToSelector:@selector(customCameraViewControllerFinishDismissCompletion:)]) {
+                [weakSelf.delegate customCameraViewControllerFinishDismissCompletion:weakSelf];
+            }
         }];
+    } cancel:^(HXVideoEditViewController *viewController) {
+        [weakSelf.playVideoView.playerLayer.player play];
     }];
 }
 - (UIVisualEffectView *)effectView {
@@ -993,10 +968,10 @@ CLLocationManagerDelegate
 }
 
 - (void)pausePlayerNotifacation {
-    HXWeakSelf
     [self.playerLayer.player.currentItem seekToTime:CMTimeMake(0, 1) completionHandler:^(BOOL finished) {
-        HXStrongSelf
-        [strongSelf.playerLayer.player play];
+        if (finished) {        
+            [self.playerLayer.player play];
+        }
     }];
 }
 - (void)stopPlay {

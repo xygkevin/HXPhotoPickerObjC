@@ -7,9 +7,75 @@
 //
 
 #import "UIView+HXExtension.h"
-#import "HXPhotoPicker.h" 
+#import "HXPhotoPicker.h"
+#import <objc/runtime.h>
+#import <objc/message.h>
+
+static const void *HXColorAppearanceActionKey = &HXColorAppearanceActionKey;
+
+void HXRegisterColorAppearanceChanges(id object, SEL action) {
+    if (!object || !action) {
+        return;
+    }
+    if (@available(iOS 17.0, *)) {
+        [(id<UITraitChangeObservable>)object registerForTraitChanges:@[[UITraitUserInterfaceStyle class]] withTarget:object action:action];
+        return;
+    }
+    objc_setAssociatedObject(object, HXColorAppearanceActionKey, NSStringFromSelector(action), OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+static void HXDeliverRegisteredColorAppearanceChange(id<UITraitEnvironment> object, UITraitCollection *previousTraitCollection) {
+    if (@available(iOS 17.0, *)) {
+        return;
+    }
+    NSString *actionName = objc_getAssociatedObject(object, HXColorAppearanceActionKey);
+    if (actionName.length == 0) {
+        return;
+    }
+    if (previousTraitCollection && ![object.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        return;
+    }
+    SEL action = NSSelectorFromString(actionName);
+    if ([object respondsToSelector:action]) {
+        ((void (*)(id, SEL))objc_msgSend)((id)object, action);
+    }
+}
+
+static void HXTraitCollectionDidChangeIMP(id self, SEL _cmd, UITraitCollection *previousTraitCollection) {
+    ((void (*)(id, SEL, UITraitCollection *))objc_msgSend)(self, NSSelectorFromString(@"hx_traitCollectionDidChange:"), previousTraitCollection);
+    HXDeliverRegisteredColorAppearanceChange(self, previousTraitCollection);
+}
+
+static void HXSwizzleTraitCollectionDidChange(Class cls) {
+    unsigned int count = 0;
+    Method *methods = class_copyMethodList(cls, &count);
+    Method originalMethod = NULL;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    SEL original = @selector(traitCollectionDidChange:);
+#pragma clang diagnostic pop
+    for (unsigned int i = 0; i < count; i++) {
+        if (method_getName(methods[i]) == original) {
+            originalMethod = methods[i];
+            break;
+        }
+    }
+    free(methods);
+    if (!originalMethod) {
+        return;
+    }
+    SEL swizzled = NSSelectorFromString(@"hx_traitCollectionDidChange:");
+    class_addMethod(cls, swizzled, (IMP)HXTraitCollectionDidChangeIMP, "v@:@");
+    Method swizzledMethod = class_getInstanceMethod(cls, swizzled);
+    method_exchangeImplementations(originalMethod, swizzledMethod);
+}
 
 @implementation UIView (HXExtension)
+
++ (void)load {
+    HXSwizzleTraitCollectionDidChange([UIView class]);
+    HXSwizzleTraitCollectionDidChange([UIViewController class]);
+}
 - (void)setHx_x:(CGFloat)hx_x
 {
     CGRect frame = self.frame;
@@ -121,7 +187,7 @@
 
 - (void)hx_presentAlbumListViewControllerWithManager:(HXPhotoManager *)manager delegate:(id)delegate {
     HXAlbumListViewController *vc = [[HXAlbumListViewController alloc] initWithManager:manager];
-    vc.delegate = delegate ? delegate : (id)self; 
+    vc.delegate = delegate ? delegate : (id)self;
     HXCustomNavigationController *nav = [[HXCustomNavigationController alloc] initWithRootViewController:vc];
     nav.supportRotation = manager.configuration.supportRotation;
     nav.modalPresentationStyle = UIModalPresentationOverFullScreen;
@@ -176,7 +242,7 @@
     } completion:nil];
     [UIView cancelPreviousPerformRequestsWithTarget:self];
     [self performSelector:@selector(hx_handleGraceTimer) withObject:nil afterDelay:1.75f inModes:@[NSRunLoopCommonModes]];
-} 
+}
 
 - (void)hx_immediatelyShowLoadingHudWithText:(NSString *)text {
     [self hx_showLoadingHudWithText:text delay:0 immediately:YES];
@@ -221,7 +287,7 @@
 
 - (void)hx_handleLoading {
     [self hx_handleLoading:YES];
-} 
+}
 - (void)hx_handleLoading:(BOOL)animation {
     [self hx_handleLoading:animation duration:0.2f];
 }
@@ -238,7 +304,7 @@
                 }];
             }else {
                 [view removeFromSuperview];
-            } 
+            }
         }
     }
 }
@@ -278,97 +344,110 @@
  @param corner 圆角位置
  */
 - (void)hx_radiusWithRadius:(CGFloat)radius corner:(UIRectCorner)corner {
-#ifdef __IPHONE_11_0
-    if (@available(iOS 11.0, *)) {
-        self.layer.cornerRadius = radius;
-        self.layer.maskedCorners = (CACornerMask)corner;
-#else
-    if ((NO)) {
-#endif
-    } else {
-        UIBezierPath * path = [UIBezierPath bezierPathWithRoundedRect:self.bounds byRoundingCorners:corner cornerRadii:CGSizeMake(radius, radius)];
-        CAShapeLayer *maskLayer = [[CAShapeLayer alloc] init];
-        maskLayer.frame = self.bounds;
-        maskLayer.path = path.CGPath;
-        self.layer.mask = maskLayer;
+    CACornerMask maskedCorners = 0;
+    if (corner & UIRectCornerTopLeft) {
+        maskedCorners |= kCALayerMinXMinYCorner;
     }
+    if (corner & UIRectCornerTopRight) {
+        maskedCorners |= kCALayerMaxXMinYCorner;
+    }
+    if (corner & UIRectCornerBottomLeft) {
+        maskedCorners |= kCALayerMinXMaxYCorner;
+    }
+    if (corner & UIRectCornerBottomRight) {
+        maskedCorners |= kCALayerMaxXMaxYCorner;
+    }
+    self.layer.mask = nil;
+    self.layer.cornerRadius = radius;
+    self.layer.maskedCorners = maskedCorners;
+    self.layer.masksToBounds = YES;
 }
 
 - (UIImage *)hx_captureImageAtFrame:(CGRect)rect {
-    
-    UIImage* image = nil;
-    
-    if (/* DISABLES CODE */ (YES)) {
-        CGSize size = self.bounds.size;
-        CGPoint point = self.bounds.origin;
-        if (!CGRectEqualToRect(CGRectZero, rect)) {
-            size = rect.size;
-            point = CGPointMake(-rect.origin.x, -rect.origin.y);
-        }
-        @autoreleasepool {
-            UIGraphicsBeginImageContextWithOptions(size, NO, 0.0);
-            [self drawViewHierarchyInRect:(CGRect){point, self.bounds.size} afterScreenUpdates:YES];
-            image = UIGraphicsGetImageFromCurrentImageContext();
-            UIGraphicsEndImageContext();
-        }
-        
-    } else {
-        
-            BOOL translateCTM = !CGRectEqualToRect(CGRectZero, rect);
-        
-            if (!translateCTM) {
-                rect = self.frame;
-            }
-        
-            /** 参数取整，否则可能会出现1像素偏差 */
-            /** 有小数部分才调整差值 */
-#define lfme_fixDecimal(d) ((fmod(d, (int)d)) > 0.59f ? ((int)(d+0.5)*1.f) : (((fmod(d, (int)d)) < 0.59f && (fmod(d, (int)d)) > 0.1f) ? ((int)(d)*1.f+0.5f) : (int)(d)*1.f))
-            rect.origin.x = lfme_fixDecimal(rect.origin.x);
-            rect.origin.y = lfme_fixDecimal(rect.origin.y);
-            rect.size.width = lfme_fixDecimal(rect.size.width);
-            rect.size.height = lfme_fixDecimal(rect.size.height);
-#undef lfme_fixDecimal
-            CGSize size = rect.size;
-        
-        @autoreleasepool {
-            //1.开启上下文
-            UIGraphicsBeginImageContextWithOptions(size, NO, [UIScreen mainScreen].scale);
-            
-            CGContextRef context = UIGraphicsGetCurrentContext();
-            
-            if (translateCTM) {
-                /** 移动上下文 */
-                CGContextTranslateCTM(context, -rect.origin.x, -rect.origin.y);
-            }
-            //2.绘制图层
-            [self.layer renderInContext: context];
-            
-            //3.从上下文中获取新图片
-            image = UIGraphicsGetImageFromCurrentImageContext();
-            
-            //4.关闭图形上下文
-            UIGraphicsEndImageContext();
-        }
+    CGSize size = self.bounds.size;
+    CGPoint point = self.bounds.origin;
+    if (!CGRectEqualToRect(CGRectZero, rect)) {
+        size = rect.size;
+        point = CGPointMake(-rect.origin.x, -rect.origin.y);
     }
-    return image;
+    CGSize boundsSize = self.bounds.size;
+    return HXGraphicsImage(size, 0, NO, ^(CGContextRef context) {
+        [self drawViewHierarchyInRect:(CGRect){point, boundsSize} afterScreenUpdates:YES];
+    });
 }
 
 - (UIColor *)hx_colorOfPoint:(CGPoint)point {
     unsigned char pixel[4] = {0};
     CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
-    CGContextRef context = CGBitmapContextCreate(pixel, 1, 1, 8, 4, colorSpace, kCGImageAlphaPremultipliedLast);
-    
+    CGContextRef context = CGBitmapContextCreate(pixel, 1, 1, 8, 4, colorSpace, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
     CGContextTranslateCTM(context, -point.x, -point.y);
-    
     [self.layer renderInContext:context];
-    
     CGContextRelease(context);
     CGColorSpaceRelease(colorSpace);
-    
     UIColor *color = [UIColor colorWithRed:pixel[0]/255.0 green:pixel[1]/255.0 blue:pixel[2]/255.0 alpha:pixel[3]/255.0];
-    
     return color;
 }
+
++ (UIWindowScene *)hx_foregroundWindowScene {
+    NSSet<UIScene *> *connectedScenes = [UIApplication sharedApplication].connectedScenes;
+    UIWindowScene *fallbackWindowScene = nil;
+    for (UIScene *scene in connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) {
+            continue;
+        }
+        UIWindowScene *windowScene = (UIWindowScene *)scene;
+        if (windowScene.activationState == UISceneActivationStateForegroundActive) {
+            return windowScene;
+        }
+        if (fallbackWindowScene == nil && windowScene.activationState == UISceneActivationStateForegroundInactive) {
+            fallbackWindowScene = windowScene;
+        }
+    }
+    if (fallbackWindowScene) {
+        return fallbackWindowScene;
+    }
+    for (UIScene *scene in connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            return (UIWindowScene *)scene;
+        }
+    }
+    return nil;
+}
+
++ (UIWindow *)hx_currentKeyWindow {
+    UIWindowScene *windowScene = [self hx_foregroundWindowScene];
+    if (windowScene.keyWindow) {
+        return windowScene.keyWindow;
+    }
+    return windowScene.windows.firstObject;
+}
+
++ (UIInterfaceOrientation)hx_currentInterfaceOrientation {
+    UIWindowScene *windowScene = [self hx_foregroundWindowScene];
+    if (windowScene) {
+        return windowScene.interfaceOrientation;
+    }
+    return UIInterfaceOrientationPortrait;
+}
+
++ (BOOL)hx_statusBarIsHidden {
+    return [self hx_foregroundWindowScene].statusBarManager.statusBarHidden;
+}
+
+- (UIInterfaceOrientation)hx_interfaceOrientation {
+    if (self.window != nil && self.window.windowScene != nil) {
+        return self.window.windowScene.interfaceOrientation;
+    }
+    return [UIView hx_currentInterfaceOrientation];
+}
+
+- (UIWindow *)hx_keyWindow {
+    if (self.window) {
+        return self.window;
+    }
+    return [UIView hx_currentKeyWindow];
+}
+
 @end
 
 @interface HXHUD ()
@@ -447,12 +526,9 @@
 - (UIActivityIndicatorView *)loading {
     if (!_loading) {
         _loading = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
-#ifdef __IPHONE_13_0
         if ([HXPhotoCommon photoCommon].isDark) {
-            _loading.activityIndicatorViewStyle = UIActivityIndicatorViewStyleLarge;
             _loading.color = [UIColor colorWithRed:0.1 green:0.1 blue:0.1 alpha:1];
         }
-#endif
         [_loading startAnimating];
     }
     return _loading;

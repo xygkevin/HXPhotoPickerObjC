@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		9FE9535494D3200A9C174D9D /* libPods-Example.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BA1B44C2846060C1D2C03C3B /* libPods-Example.a */; };
 		D35960A42A3EB824009CCD94 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = D35960A32A3EB824009CCD94 /* AppDelegate.m */; };
 		D35960AF2A3EB825009CCD94 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D35960AE2A3EB825009CCD94 /* Assets.xcassets */; };
 		D35960B52A3EB825009CCD94 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = D35960B42A3EB825009CCD94 /* main.m */; };
@@ -128,7 +129,6 @@
 		D359626D2A3EB94B009CCD94 /* Demo1ViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = D359622F2A3EB94B009CCD94 /* Demo1ViewController.xib */; };
 		D359626E2A3EB94B009CCD94 /* WxMomentViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = D35962322A3EB94B009CCD94 /* WxMomentViewController.xib */; };
 		D359626F2A3EB94B009CCD94 /* SettingViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = D35962332A3EB94B009CCD94 /* SettingViewController.xib */; };
-		D35962702A3EB94B009CCD94 /* Demo4ViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = D35962342A3EB94B009CCD94 /* Demo4ViewController.xib */; };
 		D35962712A3EB94B009CCD94 /* Demo2ViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = D35962362A3EB94B009CCD94 /* Demo2ViewController.m */; };
 		D35962722A3EB94B009CCD94 /* HXPhotoEditChartletPreviewView.xib in Resources */ = {isa = PBXBuildFile; fileRef = D35962382A3EB94B009CCD94 /* HXPhotoEditChartletPreviewView.xib */; };
 		D35962732A3EB94B009CCD94 /* HXPhotoEditGraffitiColorView.xib in Resources */ = {isa = PBXBuildFile; fileRef = D35962392A3EB94B009CCD94 /* HXPhotoEditGraffitiColorView.xib */; };
@@ -151,9 +151,14 @@
 		D35962842A3EB94B009CCD94 /* WxMomentViewCell.xib in Resources */ = {isa = PBXBuildFile; fileRef = D359624D2A3EB94B009CCD94 /* WxMomentViewCell.xib */; };
 		D359628C2A3EBEE3009CCD94 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = D359628B2A3EBEE3009CCD94 /* README.md */; };
 		D359628E2A3EBEE7009CCD94 /* HXPhotoPickerObjC.podspec in Resources */ = {isa = PBXBuildFile; fileRef = D359628D2A3EBEE7009CCD94 /* HXPhotoPickerObjC.podspec */; };
+		D35962F22A3EC001009CCD94 /* SceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = D35962F12A3EC001009CCD94 /* SceneDelegate.m */; };
+		D3D950D630C182FD00BBCCFD /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = D3D950D530C182FD00BBCCFD /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		35EF07E870B615B3CEE01181 /* Pods-Example.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Example.debug.xcconfig"; path = "Target Support Files/Pods-Example/Pods-Example.debug.xcconfig"; sourceTree = "<group>"; };
+		BA1B44C2846060C1D2C03C3B /* libPods-Example.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-Example.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		D0B6283254424A157A1979F4 /* Pods-Example.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Example.release.xcconfig"; path = "Target Support Files/Pods-Example/Pods-Example.release.xcconfig"; sourceTree = "<group>"; };
 		D359609F2A3EB824009CCD94 /* Example.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Example.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D35960A22A3EB824009CCD94 /* AppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AppDelegate.h; sourceTree = "<group>"; };
 		D35960A32A3EB824009CCD94 /* AppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
@@ -398,7 +403,6 @@
 		D35962312A3EB94B009CCD94 /* Demo9ViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Demo9ViewController.h; sourceTree = "<group>"; };
 		D35962322A3EB94B009CCD94 /* WxMomentViewController.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = WxMomentViewController.xib; sourceTree = "<group>"; };
 		D35962332A3EB94B009CCD94 /* SettingViewController.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = SettingViewController.xib; sourceTree = "<group>"; };
-		D35962342A3EB94B009CCD94 /* Demo4ViewController.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = Demo4ViewController.xib; sourceTree = "<group>"; };
 		D35962352A3EB94B009CCD94 /* Demo6ViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Demo6ViewController.h; sourceTree = "<group>"; };
 		D35962362A3EB94B009CCD94 /* Demo2ViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = Demo2ViewController.m; sourceTree = "<group>"; };
 		D35962382A3EB94B009CCD94 /* HXPhotoEditChartletPreviewView.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = HXPhotoEditChartletPreviewView.xib; sourceTree = "<group>"; };
@@ -426,6 +430,9 @@
 		D359624E2A3EB94B009CCD94 /* Demo6SubViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Demo6SubViewController.h; sourceTree = "<group>"; };
 		D359628B2A3EBEE3009CCD94 /* README.md */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = net.daringfireball.markdown; name = README.md; path = ../README.md; sourceTree = "<group>"; };
 		D359628D2A3EBEE7009CCD94 /* HXPhotoPickerObjC.podspec */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = HXPhotoPickerObjC.podspec; path = ../HXPhotoPickerObjC.podspec; sourceTree = "<group>"; };
+		D35962F02A3EC001009CCD94 /* SceneDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SceneDelegate.h; sourceTree = "<group>"; };
+		D35962F12A3EC001009CCD94 /* SceneDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SceneDelegate.m; sourceTree = "<group>"; };
+		D3D950D530C182FD00BBCCFD /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -433,12 +440,30 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9FE9535494D3200A9C174D9D /* libPods-Example.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		6F0DD2184DE9B9E9DB731487 /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				35EF07E870B615B3CEE01181 /* Pods-Example.debug.xcconfig */,
+				D0B6283254424A157A1979F4 /* Pods-Example.release.xcconfig */,
+			);
+			path = Pods;
+			sourceTree = "<group>";
+		};
+		D104B516F86C4E77D57FC13B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				BA1B44C2846060C1D2C03C3B /* libPods-Example.a */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		D35960962A3EB824009CCD94 = {
 			isa = PBXGroup;
 			children = (
@@ -448,6 +473,8 @@
 				D35960BD2A3EB825009CCD94 /* ExampleTests */,
 				D35960C72A3EB825009CCD94 /* ExampleUITests */,
 				D35960A02A3EB824009CCD94 /* Products */,
+				6F0DD2184DE9B9E9DB731487 /* Pods */,
+				D104B516F86C4E77D57FC13B /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -466,6 +493,9 @@
 				D35961FB2A3EB94B009CCD94 /* Classes */,
 				D35960A22A3EB824009CCD94 /* AppDelegate.h */,
 				D35960A32A3EB824009CCD94 /* AppDelegate.m */,
+				D35962F02A3EC001009CCD94 /* SceneDelegate.h */,
+				D35962F12A3EC001009CCD94 /* SceneDelegate.m */,
+				D3D950D530C182FD00BBCCFD /* LaunchScreen.storyboard */,
 				D35960AE2A3EB825009CCD94 /* Assets.xcassets */,
 				D35960B32A3EB825009CCD94 /* Info.plist */,
 				D35960B42A3EB825009CCD94 /* main.m */,
@@ -522,16 +552,16 @@
 		D35960D92A3EB8D7009CCD94 /* TransitionAnimation */ = {
 			isa = PBXGroup;
 			children = (
-				D35960DA2A3EB8D7009CCD94 /* HXPhotoViewTransition.h */,
-				D35960DB2A3EB8D7009CCD94 /* HXPhotoEditTransition.m */,
-				D35960DC2A3EB8D7009CCD94 /* HXPhotoInteractiveTransition.m */,
-				D35960DD2A3EB8D7009CCD94 /* HXPhotoViewPresentTransition.m */,
-				D35960DE2A3EB8D7009CCD94 /* HXPhotoPersentInteractiveTransition.m */,
 				D35960DF2A3EB8D7009CCD94 /* HXPhotoEditTransition.h */,
-				D35960E02A3EB8D7009CCD94 /* HXPhotoViewTransition.m */,
+				D35960DB2A3EB8D7009CCD94 /* HXPhotoEditTransition.m */,
 				D35960E12A3EB8D7009CCD94 /* HXPhotoInteractiveTransition.h */,
-				D35960E22A3EB8D7009CCD94 /* HXPhotoViewPresentTransition.h */,
+				D35960DC2A3EB8D7009CCD94 /* HXPhotoInteractiveTransition.m */,
 				D35960E32A3EB8D7009CCD94 /* HXPhotoPersentInteractiveTransition.h */,
+				D35960DE2A3EB8D7009CCD94 /* HXPhotoPersentInteractiveTransition.m */,
+				D35960E22A3EB8D7009CCD94 /* HXPhotoViewPresentTransition.h */,
+				D35960DD2A3EB8D7009CCD94 /* HXPhotoViewPresentTransition.m */,
+				D35960DA2A3EB8D7009CCD94 /* HXPhotoViewTransition.h */,
+				D35960E02A3EB8D7009CCD94 /* HXPhotoViewTransition.m */,
 			);
 			path = TransitionAnimation;
 			sourceTree = "<group>";
@@ -607,16 +637,16 @@
 		D359611D2A3EB8D7009CCD94 /* Model */ = {
 			isa = PBXGroup;
 			children = (
-				D359611E2A3EB8D7009CCD94 /* HXPhotoViewProtocol.h */,
-				D359611F2A3EB8D7009CCD94 /* HXPhotoViewCellCustomProtocol.h */,
-				D35961202A3EB8D7009CCD94 /* HXCustomAssetModel.h */,
-				D35961212A3EB8D7009CCD94 /* HXPhotoModel.m */,
 				D35961222A3EB8D7009CCD94 /* HXAlbumModel.h */,
-				D35961232A3EB8D7009CCD94 /* HXPickerResult.m */,
-				D35961242A3EB8D7009CCD94 /* HXCustomAssetModel.m */,
 				D35961252A3EB8D7009CCD94 /* HXAlbumModel.m */,
+				D35961202A3EB8D7009CCD94 /* HXCustomAssetModel.h */,
+				D35961242A3EB8D7009CCD94 /* HXCustomAssetModel.m */,
 				D35961262A3EB8D7009CCD94 /* HXPhotoModel.h */,
+				D35961212A3EB8D7009CCD94 /* HXPhotoModel.m */,
+				D359611F2A3EB8D7009CCD94 /* HXPhotoViewCellCustomProtocol.h */,
+				D359611E2A3EB8D7009CCD94 /* HXPhotoViewProtocol.h */,
 				D35961272A3EB8D7009CCD94 /* HXPickerResult.h */,
+				D35961232A3EB8D7009CCD94 /* HXPickerResult.m */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -699,11 +729,11 @@
 			isa = PBXGroup;
 			children = (
 				D35961602A3EB8D7009CCD94 /* HXMECancelBlock.h */,
-				D35961612A3EB8D7009CCD94 /* HXPhotoEditGraffitiColorModel.h */,
-				D35961622A3EB8D7009CCD94 /* HXPhotoEditChartletModel.m */,
 				D35961632A3EB8D7009CCD94 /* HXMECancelBlock.m */,
-				D35961642A3EB8D7009CCD94 /* HXPhotoEditGraffitiColorModel.m */,
 				D35961652A3EB8D7009CCD94 /* HXPhotoEditChartletModel.h */,
+				D35961622A3EB8D7009CCD94 /* HXPhotoEditChartletModel.m */,
+				D35961612A3EB8D7009CCD94 /* HXPhotoEditGraffitiColorModel.h */,
+				D35961642A3EB8D7009CCD94 /* HXPhotoEditGraffitiColorModel.m */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -778,7 +808,6 @@
 				D359622E2A3EB94B009CCD94 /* Demo3ViewController.m */,
 				D35962032A3EB94B009CCD94 /* Demo4ViewController.h */,
 				D359621F2A3EB94B009CCD94 /* Demo4ViewController.m */,
-				D35962342A3EB94B009CCD94 /* Demo4ViewController.xib */,
 				D359621D2A3EB94B009CCD94 /* Demo5ViewController.h */,
 				D35962472A3EB94B009CCD94 /* Demo5ViewController.m */,
 				D359624E2A3EB94B009CCD94 /* Demo6SubViewController.h */,
@@ -861,9 +890,11 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = D35960CE2A3EB825009CCD94 /* Build configuration list for PBXNativeTarget "Example" */;
 			buildPhases = (
+				76037527695BDFDEE559340D /* [CP] Check Pods Manifest.lock */,
 				D359609B2A3EB824009CCD94 /* Sources */,
 				D359609C2A3EB824009CCD94 /* Frameworks */,
 				D359609D2A3EB824009CCD94 /* Resources */,
+				5E9CAD5E68F4CA89230A2AE6 /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -881,7 +912,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					D359609E2A3EB824009CCD94 = {
 						CreatedOnToolsVersion = 14.3;
@@ -912,6 +943,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D3D950D630C182FD00BBCCFD /* LaunchScreen.storyboard in Resources */,
 				D35962772A3EB94B009CCD94 /* HXCameraBottomView.xib in Resources */,
 				D359627B2A3EB94B009CCD94 /* HXPhotoEditGraffitiColorViewCell.xib in Resources */,
 				D35962792A3EB94B009CCD94 /* HXPhotoEditChartletContentViewCell.xib in Resources */,
@@ -923,7 +955,6 @@
 				D359627D2A3EB94B009CCD94 /* c81.mp4 in Resources */,
 				D359627A2A3EB94B009CCD94 /* HXPhotoEditClippingToolBar.xib in Resources */,
 				D35962592A3EB94B009CCD94 /* WxMomentHeaderView.xib in Resources */,
-				D35962702A3EB94B009CCD94 /* Demo4ViewController.xib in Resources */,
 				D359628C2A3EBEE3009CCD94 /* README.md in Resources */,
 				D35962762A3EB94B009CCD94 /* HXPhotoEditStickerTrashView.xib in Resources */,
 				D359626E2A3EB94B009CCD94 /* WxMomentViewController.xib in Resources */,
@@ -942,6 +973,52 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		5E9CAD5E68F4CA89230A2AE6 /* [CP] Copy Pods Resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-Example/Pods-Example-resources-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			inputPaths = (
+			);
+			name = "[CP] Copy Pods Resources";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-Example/Pods-Example-resources-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Example/Pods-Example-resources.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		76037527695BDFDEE559340D /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-Example-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		D359609B2A3EB824009CCD94 /* Sources */ = {
@@ -1052,6 +1129,7 @@
 				D35962832A3EB94B009CCD94 /* SettingViewController.m in Sources */,
 				D35961BD2A3EB8D8009CCD94 /* HXVideoEditViewController.m in Sources */,
 				D35960A42A3EB824009CCD94 /* AppDelegate.m in Sources */,
+				D35962F22A3EC001009CCD94 /* SceneDelegate.m in Sources */,
 				D35961CB2A3EB8D8009CCD94 /* HXPhotoViewFlowLayout.m in Sources */,
 				D359625F2A3EB94B009CCD94 /* Demo6ViewController.m in Sources */,
 				D35961A42A3EB8D8009CCD94 /* NSArray+HXExtension.m in Sources */,
@@ -1076,6 +1154,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -1106,8 +1185,10 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = R3L22K2MQ4;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -1122,11 +1203,12 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 			};
 			name = Debug;
 		};
@@ -1134,6 +1216,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -1164,8 +1247,10 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = R3L22K2MQ4;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -1174,30 +1259,31 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
 		D35960CF2A3EB825009CCD94 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 35EF07E870B615B3CEE01181 /* Pods-Example.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = RTXZSWTQ6M;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Example/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HXPhotoPickerObjC;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1215,20 +1301,20 @@
 		};
 		D35960D02A3EB825009CCD94 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = D0B6283254424A157A1979F4 /* Pods-Example.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = RTXZSWTQ6M;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Example/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HXPhotoPickerObjC;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

@@ -26,43 +26,26 @@ static const CGFloat kPhotoViewSectionMargin = 20.0;
 
 @implementation Demo5ViewController
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [self preferredStatusBarUpdateAnimation];
-        [self changeStatus];
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self preferredStatusBarUpdateAnimation];
+    [self changeStatus];
+
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            return UIStatusBarStyleLightContent;
-        }
+    if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+        return UIStatusBarStyleLightContent;
     }
-#endif
     return UIStatusBarStyleDefault;
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self changeStatus];
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
+
 - (void)changeStatus {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-            return;
-        }
-    }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDefault animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
+
 - (HXPhotoManager *)oneManager {
     if (!_oneManager) {
         _oneManager = [[HXPhotoManager alloc] initWithType:HXPhotoManagerSelectedTypePhoto];
@@ -90,18 +73,15 @@ static const CGFloat kPhotoViewSectionMargin = 20.0;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
     // Fallback on earlier versions
     self.view.backgroundColor = [UIColor whiteColor];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return UIColor.blackColor;
-            }
-            return UIColor.whiteColor;
-        }];
-    }
-#endif
+    self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return UIColor.blackColor;
+        }
+        return UIColor.whiteColor;
+    }];
     
     self.scrollView = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, self.view.frame.size.width, self.view.frame.size.height)];
     self.scrollView.alwaysBounceVertical = YES;

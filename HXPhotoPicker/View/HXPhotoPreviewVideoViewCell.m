@@ -84,19 +84,20 @@
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.hx_interfaceOrientation;
+    CGFloat bottomInset = self.safeAreaInsets.bottom > 0 ? self.safeAreaInsets.bottom : hxBottomMargin;
     if (orientation == UIInterfaceOrientationPortrait || orientation == UIInterfaceOrientationPortraitUpsideDown || HX_UI_IS_IPAD) {
-        CGFloat sliderY = HX_IS_IPhoneX_All ? self.hx_h - hxBottomMargin - 50 : self.hx_h - 50;
+        CGFloat sliderY = self.hx_h - bottomInset - 50;
         if (self.didAddBottomPageControl) {
-            sliderY -= HX_IS_IPhoneX_All ? 10 : 30;
+            sliderY -= bottomInset > 0 ? 10 : 30;
         }
         self.bottomSliderView.frame = CGRectMake(15, sliderY, self.hx_w - 30, 35);
     }else if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft){
-        CGFloat sliderY =  HX_IS_IPhoneX_All ? self.hx_h - 60 : self.hx_h - 50;
+        CGFloat sliderY = self.hx_h - bottomInset - 50;
         if (self.didAddBottomPageControl) {
             sliderY -=  30;
         }
-        self.bottomSliderView.frame = CGRectMake(15, sliderY, self.hx_w - 15 - hxBottomMargin, 35);
+        self.bottomSliderView.frame = CGRectMake(MAX(self.safeAreaInsets.left, 15), sliderY, self.hx_w - MAX(self.safeAreaInsets.left, 15) - MAX(self.safeAreaInsets.right, hxBottomMargin), 35);
     }
 }
 @end

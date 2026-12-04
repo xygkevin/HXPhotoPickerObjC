@@ -8,7 +8,6 @@
 
 #import "HXCustomCollectionReusableView.h"
 
-#ifdef __IPHONE_11_0
 @implementation HXCustomLayer
 
 - (CGFloat)zPosition {
@@ -16,12 +15,9 @@
 }
 
 @end
-#endif
 
 @implementation HXCustomCollectionReusableView
-#ifdef __IPHONE_11_0
 + (Class)layerClass {
     return [HXCustomLayer class];
 }
-#endif
 @end

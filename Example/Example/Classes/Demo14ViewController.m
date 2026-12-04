@@ -17,23 +17,14 @@ static const CGFloat kPhotoViewMargin = 12.0;
 @end
 
 @implementation Demo14ViewController
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [self preferredStatusBarUpdateAnimation];
-        [self changeStatus];
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self preferredStatusBarUpdateAnimation];
+    [self changeStatus];
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            return UIStatusBarStyleLightContent;
-        }
+    if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+        return UIStatusBarStyleLightContent;
     }
-#endif
     return UIStatusBarStyleDefault;
 }
 - (void)viewDidAppear:(BOOL)animated {
@@ -47,20 +38,11 @@ static const CGFloat kPhotoViewMargin = 12.0;
     [super viewWillAppear:animated];
     [self changeStatus];
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
+
 - (void)changeStatus {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-            return;
-        }
-    }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDefault animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
+
 - (HXPhotoManager *)manager {
     if (!_manager) {
         _manager = [[HXPhotoManager alloc] initWithType:HXPhotoManagerSelectedTypePhotoAndVideo];
@@ -74,19 +56,16 @@ static const CGFloat kPhotoViewMargin = 12.0;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
     // Do any additional setup after loading the view from its nib.
     // Fallback on earlier versions
     self.view.backgroundColor = [UIColor whiteColor];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return UIColor.blackColor;
-            }
-            return UIColor.whiteColor;
-        }];
-    }
-#endif
+    self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return UIColor.blackColor;
+        }
+        return UIColor.whiteColor;
+    }];
     
     CGFloat width = self.view.frame.size.width;
     HXPhotoView *photoView = [HXPhotoView photoManager:self.manager scrollDirection:UICollectionViewScrollDirectionVertical];

@@ -36,7 +36,7 @@
     self.videoMinimumSelectDuration = 0.f;
     self.videoMaximumDuration = 60.f;
     self.videoMinimumDuration = 3.f;
-    if ([UIScreen mainScreen].bounds.size.width != 320 && [UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
+    if (MIN(HX_ScreenWidth, HX_ScreenHeight) != 320 && [UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
         self.cameraCellShowPreview = YES;
     }
     self.customAlbumName = [NSBundle mainBundle].infoDictionary[(NSString *)kCFBundleNameKey];
@@ -52,10 +52,9 @@
     self.languageType = HXPhotoLanguageTypeSys;
     self.popupTableViewCellHeight = 65.f;
     if (HX_IS_IPhoneX_All) {
-//        self.editVideoExportPresetName = AVAssetExportPresetHighestQuality;
-        self.popupTableViewHeight = 450;
+        CGFloat screenHeight = MAX(HX_ScreenWidth, HX_ScreenHeight);
+        self.popupTableViewHeight = MIN(MAX(screenHeight * 0.55, 450), screenHeight * 0.75);
     }else {
-//        self.editVideoExportPresetName = AVAssetExportPresetMediumQuality;
         self.popupTableViewHeight = 350;
     }
     self.editVideoExportPreset = HXVideoEditorExportPresetRatio_960x540;
@@ -100,10 +99,14 @@
     }else {
         _clarityScale = 1.5;
     }
-    if ([UIScreen mainScreen].bounds.size.width <= 375.0) {
+    if (MIN(HX_ScreenWidth, HX_ScreenHeight) <= 320) {
         self.rowCount = 3;
     }else {
-        self.rowCount = 4;
+        if ([HXPhotoTools isIphone6]) {
+            self.rowCount = 3;
+        }else {
+            self.rowCount = 4;
+        }
     }
     self.allowSlidingSelection = YES;
     self.livePhotoAutoPlay = YES;
@@ -167,12 +170,12 @@
     }else {
         _clarityScale = clarityScale;
     }
-    CGFloat width = ([UIScreen mainScreen].bounds.size.width - 1 * self.rowCount - 1 ) / self.rowCount;
+    CGFloat width = (MIN(HX_ScreenWidth, HX_ScreenHeight) - 1 * self.rowCount - 1 ) / self.rowCount;
     [HXPhotoCommon photoCommon].requestWidth = width * clarityScale;
 }
 - (void)setRowCount:(NSUInteger)rowCount {
     _rowCount = rowCount;
-    CGFloat width = ([UIScreen mainScreen].bounds.size.width - 1 * rowCount - 1 ) / rowCount;
+    CGFloat width = (MIN(HX_ScreenWidth, HX_ScreenHeight) - 1 * rowCount - 1 ) / rowCount;
     [HXPhotoCommon photoCommon].requestWidth = width * self.clarityScale;
 }
 - (UIColor *)themeColor {

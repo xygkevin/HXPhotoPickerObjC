@@ -121,44 +121,38 @@
                         return;
                     }
                 }
-                NSArray *presets = [AVAssetExportSession exportPresetsCompatibleWithAsset:avAsset];
-                NSString *presetName;
-                if ([presets containsObject:AVAssetExportPresetHighestQuality]) {
-                    presetName = AVAssetExportPresetHighestQuality;
-                }else {
-                    presetName = AVAssetExportPresetMediumQuality;
-                }
-                AVAssetExportSession *session = [[AVAssetExportSession alloc] initWithAsset:avAsset presetName:presetName];
-                session.outputURL = videoURL;
-                session.shouldOptimizeForNetworkUse = YES;
-                
-                NSArray *supportedTypeArray = session.supportedFileTypes;
-                if ([supportedTypeArray containsObject:AVFileTypeMPEG4]) {
-                    session.outputFileType = AVFileTypeMPEG4;
-                } else if (supportedTypeArray.count == 0) {
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                        if (completion) {
-                            completion(nil);
-                        }
-                    });
-                    return;
-                }else {
-                    session.outputFileType = [supportedTypeArray objectAtIndex:0];
-                }
-                
-                [session exportAsynchronouslyWithCompletionHandler:^{
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                        if ([session status] == AVAssetExportSessionStatusCompleted) {
-                            if (completion) {
-                                completion(videoURL);
-                            }
-                        }else if ([session status] == AVAssetExportSessionStatusFailed ||
-                                  [session status] == AVAssetExportSessionStatusCancelled) {
+                [AVAssetExportSession determineCompatibilityOfExportPreset:AVAssetExportPresetHighestQuality withAsset:avAsset outputFileType:nil completionHandler:^(BOOL compatible) {
+                    NSString *presetName = compatible ? AVAssetExportPresetHighestQuality : AVAssetExportPresetMediumQuality;
+                    AVAssetExportSession *session = [[AVAssetExportSession alloc] initWithAsset:avAsset presetName:presetName];
+                    session.outputURL = videoURL;
+                    session.shouldOptimizeForNetworkUse = YES;
+                    NSArray *supportedTypeArray = session.supportedFileTypes;
+                    if ([supportedTypeArray containsObject:AVFileTypeMPEG4]) {
+                        session.outputFileType = AVFileTypeMPEG4;
+                    } else if (supportedTypeArray.count == 0) {
+                        dispatch_async(dispatch_get_main_queue(), ^{
                             if (completion) {
                                 completion(nil);
                             }
-                        }
-                    });
+                        });
+                        return;
+                    }else {
+                        session.outputFileType = [supportedTypeArray objectAtIndex:0];
+                    }
+                    [session exportAsynchronouslyWithCompletionHandler:^{
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            if ([session status] == AVAssetExportSessionStatusCompleted) {
+                                if (completion) {
+                                    completion(videoURL);
+                                }
+                            }else if ([session status] == AVAssetExportSessionStatusFailed ||
+                                      [session status] == AVAssetExportSessionStatusCancelled) {
+                                if (completion) {
+                                    completion(nil);
+                                }
+                            }
+                        });
+                    }];
                 }];
             }else {
                 PHAssetResource *videoResource = [PHAssetResource assetResourcesForAsset:asset].firstObject;
@@ -191,7 +185,7 @@
         width = width * 0.5f;
     }
     height = width / aspectRatio;
-    CGFloat maxHeight = [UIScreen mainScreen].bounds.size.height;
+    CGFloat maxHeight = HX_ScreenHeight;
     if (height > maxHeight) {
         width = maxHeight / height * width * scale;
         height = maxHeight * scale;
@@ -284,8 +278,8 @@
         NSString *fullPathToFile = [NSTemporaryDirectory() stringByAppendingPathComponent:fileName];
         NSURL *videoURL = fileURL ?:  [NSURL fileURLWithPath:fullPathToFile];
         NSString *presetName = [self presetName:exportPreset];
-        NSArray *presets = [AVAssetExportSession exportPresetsCompatibleWithAsset:asset];
-        if (![presets containsObject:presetName]) {
+        [AVAssetExportSession determineCompatibilityOfExportPreset:presetName withAsset:asset outputFileType:nil completionHandler:^(BOOL compatible) {
+        if (!compatible) {
             if (resultHandler) {
                 resultHandler(nil);
             }
@@ -321,6 +315,7 @@
                 }
             });
         }];
+        }];
     }];
 }
 + (NSString *)presetName:(HXVideoExportPreset)exportPreset {
@@ -346,11 +341,11 @@
                                         videoQuality:(NSInteger)videoQuality {
     if (videoQuality > 0) {
         CGFloat ratioParam = 0;
-        if (exportPreset == HXVideoEditorExportPresetRatio_640x480) {
+        if (exportPreset == HXVideoExportPresetRatio_640x480) {
             ratioParam = 0.02;
-        }else if (exportPreset == HXVideoEditorExportPresetRatio_960x540) {
+        }else if (exportPreset == HXVideoExportPresetRatio_960x540) {
             ratioParam = 0.04;
-        }else if (exportPreset == HXVideoEditorExportPresetRatio_1280x720) {
+        }else if (exportPreset == HXVideoExportPresetRatio_1280x720) {
             ratioParam = 0.08;
         }
         NSInteger quality = MIN(videoQuality, 10);
@@ -406,13 +401,7 @@
     options.resizeMode = resizeMode;
     options.networkAccessAllowed = networkAccessAllowed;
     options.progressHandler = progressHandler;
-    return [self requestImageDataForAsset:asset options:options completion:^(NSData * _Nonnull imageData, UIImageOrientation orientation, NSDictionary<NSString *,id> * _Nonnull info) {
-        if (completion) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                completion(imageData, orientation, info);
-            });
-        }
-    }];
+    return [self requestImageDataForAsset:asset options:options completion:completion];
 }
 
 + (PHLivePhotoRequestID)requestLivePhotoForAsset:(PHAsset *)asset

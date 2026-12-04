@@ -1,0 +1,26 @@
+PODS:
+  - IQKeyboardManager (6.5.19)
+  - Masonry (1.1.0)
+  - SDWebImage (5.21.7):
+    - SDWebImage/Core (= 5.21.7)
+  - SDWebImage/Core (5.21.7)
+
+DEPENDENCIES:
+  - IQKeyboardManager
+  - Masonry
+  - SDWebImage
+
+SPEC REPOS:
+  trunk:
+    - IQKeyboardManager
+    - Masonry
+    - SDWebImage
+
+SPEC CHECKSUMS:
+  IQKeyboardManager: c8665b3396bd0b79402b4c573eac345a31c7d485
+  Masonry: 678fab65091a9290e40e2832a55e7ab731aad201
+  SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
+
+PODFILE CHECKSUM: 84a4591d902170806cc0cca510a2cedcfc6af629
+
+COCOAPODS: 1.17.0

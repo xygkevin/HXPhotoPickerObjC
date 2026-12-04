@@ -55,7 +55,6 @@ CGFloat angleBetweenLines(CGPoint line1Start, CGPoint line1End, CGPoint line2Sta
 - (instancetype)init {
     self = [super init];
     if (self) {
-//        self.contentsScale = [[UIScreen mainScreen] scale];
         self.backgroundColor = [UIColor clearColor].CGColor;
         _lineArray = [@[] mutableCopy];
     }
@@ -94,7 +93,7 @@ CGFloat angleBetweenLines(CGPoint line1Start, CGPoint line1End, CGPoint line2Sta
 //                }
                 /** 创建颜色图片 */
                 CGColorSpaceRef colorRef = CGColorSpaceCreateDeviceRGB();
-                CGContextRef contextRef = CGBitmapContextCreate(nil, image.size.width, image.size.height, 8, image.size.width*4, colorRef, kCGImageAlphaPremultipliedFirst);
+                CGContextRef contextRef = CGBitmapContextCreate(nil, image.size.width, image.size.height, 8, image.size.width*4, colorRef, (CGBitmapInfo)kCGImageAlphaPremultipliedFirst);
                 
                 CGRect imageRect = CGRectMake(0, 0, image.size.width, image.size.height);
                 CGContextClipToMask(contextRef, imageRect, image.CGImage);

@@ -21,19 +21,13 @@
 @end
 
 @implementation HXPhotoPreviewBottomView
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            [self changeColor];
-        }
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self changeColor];
 }
 - (instancetype)initWithFrame:(CGRect)frame modelArray:(NSArray *)modelArray manager:(HXPhotoManager *)manager {
     self = [super initWithFrame:frame];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         self.manager = manager;
         self.modelArray = [NSMutableArray arrayWithArray:modelArray];
         [self setupUI];
@@ -377,23 +371,14 @@
 @end
 
 @implementation HXPhotoPreviewBottomViewCell
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-
-            UIColor *themeColor = [HXPhotoCommon photoCommon].isDark ? [UIColor colorWithRed:0.1 green:0.1 blue:0.1 alpha:1] : self.selectColor;
-
-            self.layer.borderColor = self.selected ? [themeColor colorWithAlphaComponent:0.75].CGColor : nil;
-            
-        }
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    UIColor *themeColor = [HXPhotoCommon photoCommon].isDark ? [UIColor colorWithRed:0.1 green:0.1 blue:0.1 alpha:1] : self.selectColor;
+    self.layer.borderColor = self.selected ? [themeColor colorWithAlphaComponent:0.75].CGColor : nil;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         [self setupUI];
     }
     return self;

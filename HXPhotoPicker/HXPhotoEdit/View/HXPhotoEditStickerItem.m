@@ -8,6 +8,7 @@
 
 #import "HXPhotoEditStickerItem.h"
 #import "HXPhotoEditTextView.h"
+#import "HXPhotoDefine.h"
 
 @interface HXPhotoEditStickerItem ()
 
@@ -52,9 +53,9 @@
 - (CGRect)getImageFrame {
     CGFloat width;
     if (self.textModel) {
-        width = [UIScreen mainScreen].bounds.size.width - 30;
+        width = HX_ScreenWidth - 30;
     }else {
-        width = [UIScreen mainScreen].bounds.size.width - 80;
+        width = HX_ScreenWidth - 80;
     }
     CGFloat height = width;
     CGFloat imgWidth = self.image.size.width;

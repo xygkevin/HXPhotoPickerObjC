@@ -9,6 +9,7 @@
 #import "Demo1ViewController.h"
 #import "HXPhotoPicker.h"
 #import <SystemConfiguration/CaptiveNetwork.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 @interface Demo1ViewController ()<HXCustomNavigationControllerDelegate,UIImagePickerControllerDelegate,UIScrollViewDelegate>
 @property (weak, nonatomic) IBOutlet UIScrollView *scrollView;
@@ -46,43 +47,25 @@
 
 @implementation Demo1ViewController
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [self preferredStatusBarUpdateAnimation];
-        [self changeStatus];
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self preferredStatusBarUpdateAnimation];
+    [self changeStatus];
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            return UIStatusBarStyleLightContent;
-        }
+    if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+        return UIStatusBarStyleLightContent;
     }
-#endif
     return UIStatusBarStyleDefault;
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self changeStatus];
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
+
 - (void)changeStatus {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-            return;
-        }
-    }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDefault animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
+
 - (HXPhotoManager *)manager
 {
     if (!_manager) {
@@ -93,12 +76,11 @@
         _manager.configuration.saveSystemAblum = YES;
         _manager.configuration.selectTogether = YES;
         _manager.configuration.creationDateSort = YES;
-        _manager.configuration.languageType = HXPhotoLanguageTypeEn;
 //        _manager.configuration.supportRotation = NO;
 //        _manager.configuration.cameraCellShowPreview = NO;
 //        _manager.configuration.themeColor = [UIColor redColor];
-        _manager.configuration.navigationBar = ^(UINavigationBar *navigationBar, UIViewController *viewController) {
-//            [navigationBar setBackgroundImage:[UIImage imageNamed:@"APPCityPlayer_bannerGame"] forBarMetrics:UIBarMetricsDefault];
+        _manager.configuration.navigationBar = ^(HXPhotoCustomNavigationBar *navigationBar, UIViewController *viewController) {
+//            navigationBar.backgroundImage = [UIImage imageNamed:@"APPCityPlayer_bannerGame"];
 //            navigationBar.barTintColor = [UIColor redColor];
         };
 //        _manager.configuration.sectionHeaderTranslucent = NO;
@@ -142,8 +124,8 @@
             UIImagePickerController *imagePickerController = [[UIImagePickerController alloc] init];
             imagePickerController.delegate = (id)weakSelf;
             imagePickerController.allowsEditing = NO;
-            NSString *requiredMediaTypeImage = ( NSString *)kUTTypeImage;
-            NSString *requiredMediaTypeMovie = ( NSString *)kUTTypeMovie;
+            NSString *requiredMediaTypeImage = ( NSString *)UTTypeImage.identifier;
+            NSString *requiredMediaTypeMovie = ( NSString *)UTTypeMovie.identifier;
             NSArray *arrMediaTypes;
             if (cameraType == HXPhotoConfigurationCameraTypePhoto) {
                 arrMediaTypes=[NSArray arrayWithObjects:requiredMediaTypeImage,nil];
@@ -178,7 +160,7 @@
     
     NSString *mediaType = [info objectForKey:UIImagePickerControllerMediaType];
     HXWeakSelf
-    if ([mediaType isEqualToString:(NSString *)kUTTypeImage]) {
+    if ([mediaType isEqualToString:(NSString *)UTTypeImage.identifier]) {
         UIImage *image = [info objectForKey:UIImagePickerControllerOriginalImage];
         if (self.manager.configuration.saveSystemAblum) {
             [HXPhotoTools savePhotoToCustomAlbumWithName:self.manager.configuration.customAlbumName photo:image location:nil complete:^(HXPhotoModel *model, BOOL success) {
@@ -196,7 +178,7 @@
                 self.manager.configuration.useCameraComplete(model);
             }
         }
-    }else  if ([mediaType isEqualToString:(NSString *)kUTTypeMovie]) {
+    }else  if ([mediaType isEqualToString:(NSString *)UTTypeMovie.identifier]) {
         NSURL *url = info[UIImagePickerControllerMediaURL];
         
         if (self.manager.configuration.saveSystemAblum) {
@@ -222,22 +204,20 @@
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
     // Do any additional setup after loading the view from its nib.
     // Fallback on earlier versions
     self.view.backgroundColor = [UIColor whiteColor];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        self.view.backgroundColor = [UIColor systemBackgroundColor];
-    }
-#endif
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
     self.selectedTypeView.selectedSegmentIndex = 2;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"清空选择" style:UIBarButtonItemStylePlain target:self action:@selector(didRightClick)];
     self.scrollView.delegate = self;
+    CGFloat shortSide = MIN(HX_ScreenWidth, HX_ScreenHeight);
     if (HX_IS_IPhoneX_All) {
         self.clarityText.text = @"1.8";
-    }else if ([UIScreen mainScreen].bounds.size.width == 320) {
+    }else if (shortSide <= 320) {
         self.clarityText.text = @"1.2";
-    }else if ([UIScreen mainScreen].bounds.size.width == 375) {
+    }else if (shortSide <= 375) {
         self.clarityText.text = @"1.5";
     }else {
         self.clarityText.text = @"1.4";

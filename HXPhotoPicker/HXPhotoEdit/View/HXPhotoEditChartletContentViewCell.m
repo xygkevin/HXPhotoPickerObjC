@@ -10,6 +10,7 @@
 #import "HXPhotoEditChartletModel.h"
 #import "HXPhotoEditChartletListView.h"
 #import "HXPhotoDefine.h"
+#import "UIView+HXExtension.h"
 
 @interface HXPhotoEditChartletContentViewCell ()<UICollectionViewDataSource, UICollectionViewDelegate>
 @property (weak, nonatomic) IBOutlet UICollectionView *collectionView;
@@ -24,11 +25,9 @@
 - (void)awakeFromNib {
     [super awakeFromNib];
     // Initialization code
-    if (@available(iOS 11.0, *)){
-        [self.collectionView setContentInsetAdjustmentBehavior:UIScrollViewContentInsetAdjustmentNever];
-    }
+    self.collectionView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     CGFloat width;
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.hx_interfaceOrientation;
     if (orientation == UIInterfaceOrientationPortrait || orientation == UIInterfaceOrientationPortraitUpsideDown || HX_UI_IS_IPAD) {
         width = (HX_ScreenWidth - 5 * 20) / 4;
         self.flowLayout.sectionInset = UIEdgeInsetsMake(75, 20, 20, 20);

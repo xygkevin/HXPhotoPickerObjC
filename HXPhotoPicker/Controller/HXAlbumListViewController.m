@@ -10,6 +10,8 @@
 #import "HXPhotoViewController.h"
 #import "UIViewController+HXExtension.h"
 #import "HXAssetManager.h"
+#import "UIView+HXExtension.h"
+#import "HXPhotoCustomNavigationBar.h"
 
 @interface HXAlbumListViewController ()
 <
@@ -45,30 +47,14 @@ UITableViewDelegate
 
 - (void)authorizationHandler {
     PHAuthorizationStatus status = [HXPhotoTools authorizationStatus];
-    if (status == PHAuthorizationStatusAuthorized) {
+    if (status == PHAuthorizationStatusAuthorized || status == PHAuthorizationStatusLimited) {
         [self getAlbumModelList:YES];
-    }
-#ifdef __IPHONE_14_0
-    else if (@available(iOS 14, *)) {
-        if (status == PHAuthorizationStatusLimited) {
-            [self getAlbumModelList:YES];
-            return;
-        }
-#endif
-    else if (status == PHAuthorizationStatusDenied ||
-             status == PHAuthorizationStatusRestricted){
+    }else if (status == PHAuthorizationStatusDenied ||
+              status == PHAuthorizationStatusRestricted){
         [self.hx_customNavigationController.view hx_handleLoading];
         [self.view addSubview:self.authorizationLb];
         [HXPhotoTools showNoAuthorizedAlertWithViewController:self status:status];
     }
-#ifdef __IPHONE_14_0
-    }else if (status == PHAuthorizationStatusDenied ||
-              status == PHAuthorizationStatusRestricted){
-         [self.hx_customNavigationController.view hx_handleLoading];
-         [self.view addSubview:self.authorizationLb];
-         [HXPhotoTools showNoAuthorizedAlertWithViewController:self status:status];
-     }
-#endif
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
     if ([HXPhotoCommon photoCommon].isDark) {
@@ -76,29 +62,22 @@ UITableViewDelegate
     }
     return self.manager.configuration.statusBarStyle;
 }
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            [self changeColor];
-            [self changeStatusBarStyle];
-            [self setNeedsStatusBarAppearanceUpdate];
-            UIColor *authorizationColor = self.manager.configuration.authorizationTipColor;
-            _authorizationLb.textColor = [HXPhotoCommon photoCommon].isDark ? [UIColor whiteColor] : authorizationColor;
-        }
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self changeColor];
+    [self changeStatusBarStyle];
+    [self setNeedsStatusBarAppearanceUpdate];
+    UIColor *authorizationColor = self.manager.configuration.authorizationTipColor;
+    _authorizationLb.textColor = [HXPhotoCommon photoCommon].isDark ? [UIColor whiteColor] : authorizationColor;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
     self.extendedLayoutIncludesOpaqueBars = YES;
     self.edgesForExtendedLayout = UIRectEdgeAll;
     self.navigationController.popoverPresentationController.delegate = (id)self;
     [self requestData];
     [self setupUI];
     
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationChanged:) name:UIApplicationDidChangeStatusBarOrientationNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(customCameraViewControllerDidDoneClick) name:@"CustomCameraViewControllerDidDoneNotification" object:nil];
 }
 - (void)customCameraViewControllerDidDoneClick {
@@ -119,53 +98,39 @@ UITableViewDelegate
         self.orientationDidChange = NO;
     }
 }
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+    [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+        [self deviceOrientationChanged:nil];
+    }];
+}
 - (void)deviceOrientationChanged:(NSNotification *)notify {
     self.orientationDidChange = YES;
 }
 - (void)changeSubviewFrame {
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.view.hx_interfaceOrientation;
     CGFloat navBarHeight = hxNavigationBarHeight;
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-    if (orientation == UIInterfaceOrientationPortrait || orientation == UIInterfaceOrientationPortraitUpsideDown || HX_UI_IS_IPAD) {
-        navBarHeight = hxNavigationBarHeight;
-        [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-    }else if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft){
-        [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-        if ([UIApplication sharedApplication].statusBarHidden) {
-            navBarHeight = self.navigationController.navigationBar.hx_h;
-        }else {
-            navBarHeight = self.navigationController.navigationBar.hx_h + 20;
-        }
-    }
-#pragma clang diagnostic pop
+    [self setNeedsStatusBarAppearanceUpdate];
     CGFloat leftMargin = 0;
     CGFloat rightMargin = 0;
     CGFloat bottomMargin = hxBottomMargin;
-    if (HX_IS_IPhoneX_All && (orientation == UIInterfaceOrientationLandscapeLeft || orientation == UIInterfaceOrientationLandscapeRight)) {
-        leftMargin = 35;
-        rightMargin = 35;
-        bottomMargin = 0;
+    if (!HX_UI_IS_IPAD && (orientation == UIInterfaceOrientationLandscapeLeft || orientation == UIInterfaceOrientationLandscapeRight)) {
+        UIEdgeInsets safe = self.view.safeAreaInsets;
+        if (UIEdgeInsetsEqualToEdgeInsets(safe, UIEdgeInsetsZero)) {
+            safe = HXCurrentSafeAreaInsets();
+        }
+        leftMargin = safe.left;
+        rightMargin = safe.right;
     }
-    
-        self.tableView.contentInset = UIEdgeInsetsMake(navBarHeight, leftMargin, bottomMargin, rightMargin);
-    
-#ifdef __IPHONE_13_0
-        if (@available(iOS 13.0, *)) {
-        }else {
-            self.tableView.scrollIndicatorInsets = UIEdgeInsetsMake(navBarHeight, leftMargin, bottomMargin, rightMargin);
-        }
-#else
-        self.tableView.scrollIndicatorInsets = UIEdgeInsetsMake(navBarHeight, leftMargin, bottomMargin, rightMargin);
-#endif
-        self.tableView.frame = self.view.bounds;
-        if (self.manager.configuration.albumListTableView) {
-            self.manager.configuration.albumListTableView(self.tableView);
-        }
-        
-    self.navigationController.navigationBar.translucent = self.manager.configuration.navBarTranslucent;
+    self.hx_navigationBar.frame = CGRectMake(0, 0, self.view.hx_w, navBarHeight);
+    [self.view bringSubviewToFront:self.hx_navigationBar];
+    self.tableView.contentInset = UIEdgeInsetsMake(navBarHeight, leftMargin, bottomMargin, rightMargin);
+    self.tableView.frame = self.view.bounds;
+    if (self.manager.configuration.albumListTableView) {
+        self.manager.configuration.albumListTableView(self.tableView);
+    }
     if (self.manager.configuration.navigationBar) {
-        self.manager.configuration.navigationBar(self.navigationController.navigationBar, self);
+        self.manager.configuration.navigationBar(self.hx_navigationBar, self);
     }
 }
 - (void)viewWillAppear:(BOOL)animated {
@@ -187,41 +152,32 @@ UITableViewDelegate
         self.manager.viewDidDisappear(self);
     }
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
 - (void)changeStatusBarStyle {
-    if ([HXPhotoCommon photoCommon].isDark) {
-        [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-        return;
-    }
-    [[UIApplication sharedApplication] setStatusBarStyle:self.manager.configuration.statusBarStyle animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     if (!self.albumModelArray.count) {
         PHAuthorizationStatus status = [HXPhotoTools authorizationStatus];
-        if (status == PHAuthorizationStatusAuthorized) {
+        if (status == PHAuthorizationStatusAuthorized || status == PHAuthorizationStatusLimited) {
             [self getAlbumModelList:NO];
         }
-#ifdef __IPHONE_14_0
-        else if (@available(iOS 14, *)) {
-            if (status == PHAuthorizationStatusLimited) {
-                [self getAlbumModelList:NO];
-            }
-        }
-#endif
     }
     if (self.manager.viewDidAppear) {
         self.manager.viewDidAppear(self);
     }
 }
 - (void)setupUI {
-    self.title = [NSBundle hx_localizedStringForKey:@"相册"];
+    if (!self.hx_navigationBar) {
+        HXPhotoCustomNavigationBar *navigationBar = [[HXPhotoCustomNavigationBar alloc] initWithFrame:CGRectMake(0, 0, self.view.hx_w, hxNavigationBarHeight)];
+        [self.view addSubview:navigationBar];
+        self.hx_navigationBar = navigationBar;
+    }
+    self.hx_navigationBar.title = [NSBundle hx_localizedStringForKey:@"相册"];
     [self changeColor];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:[NSBundle hx_localizedStringForKey:@"取消"] style:UIBarButtonItemStyleDone target:self action:@selector(cancelClick)];
+    [self.hx_navigationBar hx_setRightTitle:[NSBundle hx_localizedStringForKey:@"取消"] target:self action:@selector(cancelClick)];
     if (self.manager.configuration.navigationBar) {
-        self.manager.configuration.navigationBar(self.navigationController.navigationBar, self);
+        self.manager.configuration.navigationBar(self.hx_navigationBar, self);
     }
 }
 - (void)changeColor {
@@ -242,41 +198,11 @@ UITableViewDelegate
     }
     self.view.backgroundColor = backgroudColor;
     self.tableView.backgroundColor = backgroudColor;
-    [self.navigationController.navigationBar setTintColor:themeColor];
-    self.navigationController.navigationBar.barTintColor = navBarBackgroudColor;
-    self.navigationController.navigationBar.barStyle = self.manager.configuration.navBarStyle;
-    
-    if (self.manager.configuration.navBarBackgroundImage) {
-        [self.navigationController.navigationBar setBackgroundImage:self.manager.configuration.navBarBackgroundImage forBarMetrics:UIBarMetricsDefault];
-    }
-//    if (navBarBackgroudColor) {
-//        [self.navigationController.navigationBar setBackgroundColor:navBarBackgroudColor];
-//        [self.navigationController.navigationBar setBackgroundImage:nil forBarMetrics:UIBarMetricsDefault];
-//    }
-    
+    UIColor *titleColor = navigationTitleColor ?: [UIColor blackColor];
     if (self.manager.configuration.navigationTitleSynchColor) {
-        self.navigationController.navigationBar.titleTextAttributes = @{NSForegroundColorAttributeName : themeColor};
-    }else {
-        if (navigationTitleColor) {
-            self.navigationController.navigationBar.titleTextAttributes = @{NSForegroundColorAttributeName : navigationTitleColor};
-        }else {
-            self.navigationController.navigationBar.titleTextAttributes = @{NSForegroundColorAttributeName : [UIColor blackColor]};
-        }
+        titleColor = themeColor;
     }
-    if (@available(iOS 15.0, *)) {
-        UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
-        appearance.titleTextAttributes = self.navigationController.navigationBar.titleTextAttributes;
-        switch (self.manager.configuration.navBarStyle) {
-            case UIBarStyleDefault:
-                appearance.backgroundEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleLight];
-                break;
-            default:
-                appearance.backgroundEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
-                break;
-        }
-        self.navigationController.navigationBar.standardAppearance = appearance;
-        self.navigationController.navigationBar.scrollEdgeAppearance = appearance;
-    }
+    [self.hx_navigationBar hx_updateAppearanceWithConfiguration:self.manager.configuration titleColor:titleColor tintColor:themeColor backgroundColor:navBarBackgroudColor];
 }
 - (void)configTableView {
     [self.view addSubview:self.tableView];
@@ -427,8 +353,8 @@ UITableViewDelegate
         _tableView.estimatedSectionHeaderHeight = 0;
         _tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-        [_tableView registerClass:[HXAlbumListSingleViewCell class] forCellReuseIdentifier:@"tableViewCellId"];
         _tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+        [_tableView registerClass:[HXAlbumListSingleViewCell class] forCellReuseIdentifier:@"tableViewCellId"];
     }
     return _tableView;
 }
@@ -449,13 +375,10 @@ UITableViewDelegate
 - (void)dealloc {
     self.manager.selectPhotoing = NO;
     [[NSNotificationCenter defaultCenter] removeObserver:self name:@"CustomCameraViewControllerDidDoneNotification" object:nil];
-    [[NSNotificationCenter defaultCenter] removeObserver:self name:UIApplicationDidChangeStatusBarOrientationNotification object:nil];
 }
 - (void)goSetup {
     NSURL *url = [NSURL URLWithString:UIApplicationOpenSettingsURLString];
-    if ([[UIApplication sharedApplication] canOpenURL:url]) {
-        [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
-    }
+    [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
 }
 @end
      
@@ -474,6 +397,7 @@ UITableViewDelegate
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
     self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         self.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         [self setupUI];
     }
@@ -582,15 +506,8 @@ UITableViewDelegate
     }
     return _selectBgView;
 }
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            [self changeColor];
-        }
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self changeColor];
 }
 - (void)changeAlbumNameTextColor {
     if ([HXPhotoCommon photoCommon].isDark) {

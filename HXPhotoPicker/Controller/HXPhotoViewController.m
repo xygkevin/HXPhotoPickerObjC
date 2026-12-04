@@ -19,7 +19,7 @@
 #import "HXPhotoViewFlowLayout.h"
 #import "HXCircleProgressView.h"
 #import "UIViewController+HXExtension.h"
-
+#import "UIView+HXExtension.h"
 #import "UIImageView+HXExtension.h"
 
 #if __has_include(<SDWebImage/UIImageView+WebCache.h>)
@@ -35,13 +35,14 @@
 #import "HX_PhotoEditViewController.h"
 #import "UIColor+HXExtension.h"
 #import "HXAssetManager.h"
+#import "HXPhotoCustomNavigationBar.h"
 
 @interface HXPhotoViewController ()
 <
 UICollectionViewDataSource,
 UICollectionViewDelegate,
 UICollectionViewDelegateFlowLayout,
-UIViewControllerPreviewingDelegate,
+UIContextMenuInteractionDelegate,
 HXPhotoViewCellDelegate,
 HXPhotoBottomViewDelegate,
 HXPhotoPreviewViewControllerDelegate,
@@ -60,7 +61,7 @@ HX_PhotoEditViewControllerDelegate
 @property (strong, nonatomic) NSMutableArray *previewArray;
 @property (strong, nonatomic) NSMutableArray *dateArray;
 
-@property (weak, nonatomic) id<UIViewControllerPreviewing> previewingContext;
+@property (strong, nonatomic) UIContextMenuInteraction *previewInteraction;
 
 @property (assign, nonatomic) BOOL orientationDidChange;
 @property (assign, nonatomic) BOOL needChangeViewFrame;
@@ -99,17 +100,13 @@ HX_PhotoEditViewControllerDelegate
     if (_collectionView) {
         [self.collectionView.layer removeAllAnimations];
     }
-    [[NSNotificationCenter defaultCenter] removeObserver:self name:UIApplicationDidChangeStatusBarOrientationNotification object:nil];
 }
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-        [self changeColor];
-        [self changeStatusBarStyle];
-        [self setNeedsStatusBarAppearanceUpdate];
-        UIColor *authorizationColor = self.manager.configuration.authorizationTipColor;
-        _authorizationLb.textColor = [HXPhotoCommon photoCommon].isDark ? [UIColor whiteColor] : authorizationColor;
-    }
+- (void)hx_updateColorAppearance {
+    [self changeColor];
+    [self changeStatusBarStyle];
+    [self setNeedsStatusBarAppearanceUpdate];
+    UIColor *authorizationColor = self.manager.configuration.authorizationTipColor;
+    _authorizationLb.textColor = [HXPhotoCommon photoCommon].isDark ? [UIColor whiteColor] : authorizationColor;
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
     if ([HXPhotoCommon photoCommon].isDark) {
@@ -126,10 +123,7 @@ HX_PhotoEditViewControllerDelegate
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self changeStatusBarStyle];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-    [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+    [self setNeedsStatusBarAppearanceUpdate];
     if (self.needChangeViewFrame) {
         self.needChangeViewFrame = NO;
     }
@@ -160,16 +154,9 @@ HX_PhotoEditViewControllerDelegate
         self.manager.viewDidDisappear(self);
     }
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
 - (void)changeStatusBarStyle {
-    if ([HXPhotoCommon photoCommon].isDark) {
-        [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-        return;
-    }
-    [[UIApplication sharedApplication] setStatusBarStyle:self.manager.configuration.statusBarStyle animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     if (self.orientationDidChange) {
@@ -177,8 +164,39 @@ HX_PhotoEditViewControllerDelegate
         self.orientationDidChange = NO;
     }
 }
+- (void)viewSafeAreaInsetsDidChange {
+    [super viewSafeAreaInsetsDidChange];
+    [self updateBottomViewForSafeArea];
+}
+- (CGFloat)hx_listBottomSafeInset {
+    CGFloat inset = self.view.safeAreaInsets.bottom;
+    if (inset > 0) {
+        return inset;
+    }
+    UIWindow *window = self.view.window ?: [UIView hx_currentKeyWindow];
+    return window.safeAreaInsets.bottom;
+}
+- (void)updateBottomViewForSafeArea {
+    if (self.manager.configuration.singleSelected || !self.bottomView.superview) {
+        return;
+    }
+    CGFloat bottomMargin = [self hx_listBottomSafeInset];
+    CGFloat height = self.view.hx_h;
+    CGFloat width = self.view.hx_w;
+    self.bottomView.frame = CGRectMake(0, height - 50 - bottomMargin, width, 50 + bottomMargin);
+    UIEdgeInsets inset = self.collectionView.contentInset;
+    inset.bottom = 50 + bottomMargin;
+    self.collectionView.contentInset = inset;
+    UIEdgeInsets indicatorInsets = self.collectionView.verticalScrollIndicatorInsets;
+    indicatorInsets.bottom = 50 + bottomMargin;
+    self.collectionView.verticalScrollIndicatorInsets = indicatorInsets;
+    if (self->_limitView) {
+        self.limitView.hx_y = height - self.bottomView.hx_h - 10 - self.limitView.hx_h;
+    }
+}
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
     self.assetDidChanged = NO;
     self.firstOn = YES;
     self.cellCanSetModel = YES;
@@ -198,7 +216,7 @@ HX_PhotoEditViewControllerDelegate
         self.hx_customNavigationController.reloadAsset = ^(BOOL initialAuthorization){
             if (initialAuthorization == YES) {
                 if (weakSelf.manager.configuration.navigationBar) {
-                    weakSelf.manager.configuration.navigationBar(weakSelf.navigationController.navigationBar, weakSelf);
+                    weakSelf.manager.configuration.navigationBar(weakSelf.hx_navigationBar, weakSelf);
                 }
                 [weakSelf authorizationHandler];
             }else {
@@ -216,48 +234,31 @@ HX_PhotoEditViewControllerDelegate
 }
 - (void)authorizationHandler {
     PHAuthorizationStatus status = [HXPhotoTools authorizationStatus];
-    if (status == PHAuthorizationStatusAuthorized) {
+    if (status == PHAuthorizationStatusAuthorized || status == PHAuthorizationStatusLimited) {
         [self getAlbumList];
-    }
-#ifdef __IPHONE_14_0
-    else if (@available(iOS 14, *)) {
-        if (status == PHAuthorizationStatusLimited) {
-            [self getAlbumList];
-            return;
-        }
-#endif
-    else if (status == PHAuthorizationStatusDenied ||
-             status == PHAuthorizationStatusRestricted) {
+    }else if (status == PHAuthorizationStatusDenied ||
+              status == PHAuthorizationStatusRestricted) {
         [self.hx_customNavigationController.view hx_handleLoading:NO];
         [self.view addSubview:self.authorizationLb];
         [HXPhotoTools showNoAuthorizedAlertWithViewController:self status:status];
     }
-#ifdef __IPHONE_14_0
-    }else if (status == PHAuthorizationStatusDenied ||
-              status == PHAuthorizationStatusRestricted) {
-         [self.hx_customNavigationController.view hx_handleLoading:NO];
-         [self.view addSubview:self.authorizationLb];
-         [HXPhotoTools showNoAuthorizedAlertWithViewController:self status:status];
-     }
-#endif
+}
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+    [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+        [self deviceOrientationChanged:nil];
+    }];
 }
 - (void)setupOtherConfiguration {
     if (self.manager.configuration.open3DTouchPreview) {
-        if ([self respondsToSelector:@selector(traitCollection)]) {
-            if ([self.traitCollection respondsToSelector:@selector(forceTouchCapability)]) {
-                if (self.traitCollection.forceTouchCapability == UIForceTouchCapabilityAvailable) {
-                    HXWeakSelf
-                    self.previewingContext = [self registerForPreviewingWithDelegate:weakSelf sourceView:weakSelf.collectionView];
-                }
-            }
-        }
+        self.previewInteraction = [[UIContextMenuInteraction alloc] initWithDelegate:self];
+        [self.collectionView addInteraction:self.previewInteraction];
     }
     if (!self.manager.configuration.singleSelected && self.manager.configuration.allowSlidingSelection) {
         UIPanGestureRecognizer *selectPanGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(selectPanGestureRecognizerClick:)];
         [self.view addGestureRecognizer:selectPanGesture];
     }
     
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationChanged:) name:UIApplicationDidChangeStatusBarOrientationNotification object:nil];
 }
 #pragma mark - < private >
 - (void)setupUI {
@@ -271,28 +272,42 @@ HX_PhotoEditViewControllerDelegate
     [self setupNav];
     [self changeColor];
 }
+- (void)hx_navBackClick {
+    [self.navigationController popViewControllerAnimated:YES];
+}
 - (void)setupNav {
-    UIBarButtonItem *cancelItem = [[UIBarButtonItem alloc] initWithTitle:[NSBundle hx_localizedStringForKey:@"取消"] style:UIBarButtonItemStylePlain target:self action:@selector(didCancelClick)];
+    if (!self.hx_navigationBar) {
+        HXPhotoCustomNavigationBar *navigationBar = [[HXPhotoCustomNavigationBar alloc] initWithFrame:CGRectMake(0, 0, self.view.hx_w, hxNavigationBarHeight)];
+        [self.view addSubview:navigationBar];
+        self.hx_navigationBar = navigationBar;
+    }
+    NSString *cancelTitle = [NSBundle hx_localizedStringForKey:@"取消"];
     if (self.manager.configuration.albumShowMode == HXPhotoAlbumShowModePopup) {
         if (self.manager.configuration.photoListCancelLocation == HXPhotoListCancelButtonLocationTypeLeft) {
-            self.navigationItem.leftBarButtonItem = cancelItem;
+            [self.hx_navigationBar hx_setLeftTitle:cancelTitle target:self action:@selector(didCancelClick)];
         }else if (self.manager.configuration.photoListCancelLocation == HXPhotoListCancelButtonLocationTypeRight) {
-            self.navigationItem.rightBarButtonItem = cancelItem;
+            [self.hx_navigationBar hx_setRightTitle:cancelTitle target:self action:@selector(didCancelClick)];
         }
         if (self.manager.configuration.photoListTitleView) {
-            self.navigationItem.titleView = self.manager.configuration.photoListTitleView(self.albumModel.albumName);
+            self.hx_navigationBar.titleView = self.manager.configuration.photoListTitleView(self.albumModel.albumName);
             HXWeakSelf
             self.manager.configuration.photoListTitleViewAction = ^(BOOL selected) {
                 [weakSelf albumTitleViewDidAction:selected];
             };
-        }else {
-            self.navigationItem.titleView = self.albumTitleView;
+        } else {
+            self.hx_navigationBar.titleView = self.albumTitleView;
         }
         [self.view addSubview:self.albumBgView];
         [self.view addSubview:self.albumView];
     }else {
-        self.navigationItem.rightBarButtonItem = cancelItem;
+        if (self.navigationController.viewControllers.count > 1) {
+            UIImage *backImage = [UIImage systemImageNamed:@"chevron.backward"];
+            [self.hx_navigationBar hx_setLeftImage:backImage target:self action:@selector(hx_navBackClick)];
+        }
+        [self.hx_navigationBar hx_setRightTitle:cancelTitle target:self action:@selector(didCancelClick)];
+        self.hx_navigationBar.title = self.albumModel.albumName ?: self.title;
     }
+    [self.view bringSubviewToFront:self.hx_navigationBar];
 }
 - (void)changeColor {
     UIColor *backgroundColor;
@@ -315,40 +330,12 @@ HX_PhotoEditViewControllerDelegate
     }
     self.view.backgroundColor = backgroundColor;
     self.collectionView.backgroundColor = backgroundColor;
-    [self.navigationController.navigationBar setTintColor:themeColor];
-    
-    self.navigationController.navigationBar.barTintColor = navBarBackgroudColor;
-    self.navigationController.navigationBar.barStyle = self.manager.configuration.navBarStyle;
-    if (self.manager.configuration.navBarBackgroundImage) {
-        [self.navigationController.navigationBar setBackgroundImage:self.manager.configuration.navBarBackgroundImage forBarMetrics:UIBarMetricsDefault];
-    }
-    
+    UIColor *titleColor = navigationTitleColor ?: [UIColor blackColor];
     if (self.manager.configuration.navigationTitleSynchColor) {
-        self.navigationController.navigationBar.titleTextAttributes = @{NSForegroundColorAttributeName : themeColor};
-    }else {
-        if (navigationTitleColor) {
-            self.navigationController.navigationBar.titleTextAttributes = @{NSForegroundColorAttributeName : navigationTitleColor};
-        }else {
-            self.navigationController.navigationBar.titleTextAttributes = @{NSForegroundColorAttributeName : [UIColor blackColor]};
-        }
+        titleColor = themeColor;
     }
-    
+    [self.hx_navigationBar hx_updateAppearanceWithConfiguration:self.manager.configuration titleColor:titleColor tintColor:themeColor backgroundColor:navBarBackgroudColor];
     _albumBgView.backgroundColor = [albumBgColor colorWithAlphaComponent:0.5f];
-    
-    if (@available(iOS 15.0, *)) {
-        UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
-        appearance.titleTextAttributes = self.navigationController.navigationBar.titleTextAttributes;
-        switch (self.manager.configuration.navBarStyle) {
-            case UIBarStyleDefault:
-                appearance.backgroundEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleLight];
-                break;
-            default:
-                appearance.backgroundEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
-                break;
-        }
-        self.navigationController.navigationBar.standardAppearance = appearance;
-        self.navigationController.navigationBar.scrollEdgeAppearance = appearance;
-    }
 }
 - (void)deviceOrientationChanged:(NSNotification *)notify {
     self.beforeOrientationIndexPath = [self.collectionView indexPathsForVisibleItems].firstObject;
@@ -364,7 +351,7 @@ HX_PhotoEditViewControllerDelegate
     }
     CGFloat cellHeight = self.manager.configuration.popupTableViewCellHeight;
     CGFloat albumHeight = cellHeight * count;
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.view.hx_interfaceOrientation;
     CGFloat albumMaxHeight;
     if (orientation == UIInterfaceOrientationPortrait || orientation == UIInterfaceOrientationPortraitUpsideDown || HX_UI_IS_IPAD) {
         albumMaxHeight = self.manager.configuration.popupTableViewHeight;
@@ -378,42 +365,30 @@ HX_PhotoEditViewControllerDelegate
 }
 - (void)changeSubviewFrame {
     CGFloat albumHeight = [self getAlbumHeight];
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.view.hx_interfaceOrientation;
     CGFloat navBarHeight = hxNavigationBarHeight;
     NSInteger lineCount = self.manager.configuration.rowCount;
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
+    [self setNeedsStatusBarAppearanceUpdate];
     if (orientation == UIInterfaceOrientationPortrait || orientation == UIInterfaceOrientationPortraitUpsideDown || HX_UI_IS_IPAD) {
         lineCount = self.manager.configuration.rowCount;
-        [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
     }else if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft){
-        [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-        if ([UIApplication sharedApplication].statusBarHidden) {
-            navBarHeight = self.navigationController.navigationBar.hx_h;
-        }else {
-            navBarHeight = self.navigationController.navigationBar.hx_h + 20;
-        }
         lineCount = self.manager.configuration.horizontalRowCount;
     }
-#pragma clang diagnostic pop
-    CGFloat bottomMargin = hxBottomMargin;
+    CGFloat bottomMargin = [self hx_listBottomSafeInset];
     CGFloat leftMargin = 0;
     CGFloat rightMargin = 0;
-    CGFloat width = [UIScreen mainScreen].bounds.size.width;
-    CGFloat height = [UIScreen mainScreen].bounds.size.height;
-    CGFloat viewWidth = [UIScreen mainScreen].bounds.size.width;
-    
-    
-    if (!CGRectEqualToRect(self.view.bounds, [UIScreen mainScreen].bounds)) {
-        self.view.frame = CGRectMake(0, 0, viewWidth, height);
+    CGFloat viewWidth = self.view.hx_w > 1 ? self.view.hx_w : HX_ScreenWidth;
+    CGFloat height = self.view.hx_h > 1 ? self.view.hx_h : HX_ScreenHeight;
+    UIEdgeInsets safe = self.view.safeAreaInsets;
+    if (UIEdgeInsetsEqualToEdgeInsets(safe, UIEdgeInsetsZero)) {
+        safe = HXCurrentSafeAreaInsets();
     }
-    if (HX_IS_IPhoneX_All &&
+    if (!HX_UI_IS_IPAD &&
         (orientation == UIInterfaceOrientationLandscapeLeft || orientation == UIInterfaceOrientationLandscapeRight)) {
-        bottomMargin = 21;
-        leftMargin = 35;
-        rightMargin = 35;
-        width = [UIScreen mainScreen].bounds.size.width - 70;
+        leftMargin = safe.left;
+        rightMargin = safe.right;
     }
+    CGFloat width = viewWidth - leftMargin - rightMargin;
     CGFloat itemWidth = (width - (lineCount - 1)) / lineCount;
     CGFloat itemHeight = itemWidth;
     self.flowLayout.itemSize = CGSizeMake(itemWidth, itemHeight);
@@ -424,16 +399,7 @@ HX_PhotoEditViewControllerDelegate
     } else {
         self.collectionView.contentInset = UIEdgeInsetsMake(navBarHeight, leftMargin, bottomMargin, rightMargin);
     }
-
-#ifdef __IPHONE_13_0
-        if (@available(iOS 13.0, *)) {
-            self.collectionView.scrollIndicatorInsets = UIEdgeInsetsMake(0, 0, 50.f, 0);
-        }else {
-            self.collectionView.scrollIndicatorInsets = self.collectionView.contentInset;
-        }
-#else
-        self.collectionView.scrollIndicatorInsets = self.collectionView.contentInset;
-#endif
+    self.collectionView.scrollIndicatorInsets = UIEdgeInsetsMake(0, 0, self.manager.configuration.singleSelected ? bottomMargin : 50 + bottomMargin, 0);
     
     if (self.orientationDidChange) {
         [self.collectionView scrollToItemAtIndexPath:self.beforeOrientationIndexPath atScrollPosition:UICollectionViewScrollPositionTop animated:NO];
@@ -477,7 +443,8 @@ HX_PhotoEditViewControllerDelegate
         }
     }
     
-    self.navigationController.navigationBar.translucent = self.manager.configuration.navBarTranslucent;
+    self.hx_navigationBar.frame = CGRectMake(0, 0, self.view.hx_w, navBarHeight);
+    [self.view bringSubviewToFront:self.hx_navigationBar];
     
     if (!self.manager.configuration.singleSelected) {
         if (self.manager.configuration.photoListBottomView) {
@@ -488,7 +455,7 @@ HX_PhotoEditViewControllerDelegate
         self.manager.configuration.photoListCollectionView(self.collectionView);
     }
     if (self.manager.configuration.navigationBar) {
-        self.manager.configuration.navigationBar(self.navigationController.navigationBar, self);
+        self.manager.configuration.navigationBar(self.hx_navigationBar, self);
     }
 }
 - (void)getCameraRollAlbum {
@@ -553,15 +520,7 @@ HX_PhotoEditViewControllerDelegate
     return dateItem;
 }
 - (void)scrollToPoint:(HXPhotoViewCell *)cell rect:(CGRect)rect {
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
     CGFloat navBarHeight = hxNavigationBarHeight;
-    if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft){
-        if ([HXPhotoTools keyWindowScene].statusBarManager.statusBarHidden) {
-            navBarHeight = self.navigationController.navigationBar.hx_h;
-        }else {
-            navBarHeight = self.navigationController.navigationBar.hx_h + 20;
-        }
-    }
     
     if (rect.origin.y < navBarHeight) {
         [self.collectionView setContentOffset:CGPointMake(0, cell.frame.origin.y - navBarHeight)];
@@ -607,7 +566,7 @@ HX_PhotoEditViewControllerDelegate
             return;
         }
         NSInteger rowCount = self.manager.configuration.rowCount;
-        UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+        UIInterfaceOrientation orientation = self.view.hx_interfaceOrientation;
         if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft){
             rowCount = self.manager.configuration.horizontalRowCount;
         }
@@ -1334,9 +1293,7 @@ HX_PhotoEditViewControllerDelegate
             });
         }];
     }else if (model.type == HXPhotoModelMediaTypeLimit) {
-        if (@available(iOS 14, *)) {
-            [[PHPhotoLibrary sharedPhotoLibrary] presentLimitedLibraryPickerFromViewController:self];
-        }
+        [[PHPhotoLibrary sharedPhotoLibrary] presentLimitedLibraryPickerFromViewController:self];
     }else {
         HXPhotoViewCell *cell = (HXPhotoViewCell *)[self.collectionView cellForItemAtIndexPath:indexPath];
         if (cell.model.isICloud) {
@@ -1367,7 +1324,6 @@ HX_PhotoEditViewControllerDelegate
         }
         if (!self.manager.configuration.singleSelected) {
             HXPhotoPreviewViewController *previewVC = [[HXPhotoPreviewViewController alloc] init];
-            previewVC.photoViewController = self;
             NSInteger currentIndex = [self.previewArray indexOfObject:cell.model];
             previewVC.delegate = self;
             previewVC.modelArray = self.previewArray;
@@ -1379,7 +1335,6 @@ HX_PhotoEditViewControllerDelegate
             if (!self.manager.configuration.singleJumpEdit) {
                 NSInteger currentIndex = [self.previewArray indexOfObject:cell.model];
                 HXPhotoPreviewViewController *previewVC = [[HXPhotoPreviewViewController alloc] init];
-                previewVC.photoViewController = self;
                 previewVC.delegate = self;
                 previewVC.modelArray = self.previewArray;
                 previewVC.manager = self.manager;
@@ -1411,7 +1366,6 @@ HX_PhotoEditViewControllerDelegate
                 }else {
                     NSInteger currentIndex = [self.previewArray indexOfObject:cell.model];
                     HXPhotoPreviewViewController *previewVC = [[HXPhotoPreviewViewController alloc] init];
-                    previewVC.photoViewController = self;
                     previewVC.delegate = self;
                     previewVC.modelArray = self.previewArray;
                     previewVC.manager = self.manager;
@@ -1482,42 +1436,71 @@ HX_PhotoEditViewControllerDelegate
     vc.preferredContentSize = _model.previewViewSize;
     return vc;
 }
-- (UIViewController *)previewingContext:(id<UIViewControllerPreviewing>)previewingContext viewControllerForLocation:(CGPoint)location {
-    NSIndexPath *indexPath = [self.collectionView indexPathForItemAtPoint:location];
-    if (!indexPath) {
+- (HXPhotoViewCell *)hx_previewCellAtLocation:(CGPoint)location indexPath:(NSIndexPath * __autoreleasing *)indexPath {
+    NSIndexPath *itemIndexPath = [self.collectionView indexPathForItemAtPoint:location];
+    if (indexPath) {
+        *indexPath = itemIndexPath;
+    }
+    if (!itemIndexPath) {
         return nil;
     }
-    if (![[self.collectionView cellForItemAtIndexPath:indexPath] isKindOfClass:[HXPhotoViewCell class]]) {
+    UICollectionViewCell *cell = [self.collectionView cellForItemAtIndexPath:itemIndexPath];
+    if (![cell isKindOfClass:[HXPhotoViewCell class]]) {
         return nil;
     }
-    HXPhotoViewCell *cell = (HXPhotoViewCell *)[self.collectionView cellForItemAtIndexPath:indexPath];
-    if (!cell ||
-        cell.model.type == HXPhotoModelMediaTypeCamera ||
-        cell.model.type == HXPhotoModelMediaTypeLimit ||
-        cell.model.isICloud) {
+    HXPhotoViewCell *photoCell = (HXPhotoViewCell *)cell;
+    if (photoCell.model.type == HXPhotoModelMediaTypeCamera ||
+        photoCell.model.type == HXPhotoModelMediaTypeLimit ||
+        photoCell.model.isICloud) {
         return nil;
     }
-    if (cell.model.networkPhotoUrl) {
-        if (cell.model.downloadError) {
-            return nil;
-        }
-        if (!cell.model.downloadComplete) {
-            return nil;
-        }
+    if (photoCell.model.networkPhotoUrl && (photoCell.model.downloadError || !photoCell.model.downloadComplete)) {
+        return nil;
     }
-    //设置突出区域
-    previewingContext.sourceRect = [self.collectionView cellForItemAtIndexPath:indexPath].frame;
-    return  [self previewViewControlerWithIndexPath:indexPath];
+    return photoCell;
 }
-- (void)previewingContext:(id<UIViewControllerPreviewing>)previewingContext commitViewController:(UIViewController *)viewControllerToCommit {
-    [self pushPreviewControler:viewControllerToCommit];
+- (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configurationForMenuAtLocation:(CGPoint)location {
+    NSIndexPath *indexPath = nil;
+    if (![self hx_previewCellAtLocation:location indexPath:&indexPath]) {
+        return nil;
+    }
+    return [UIContextMenuConfiguration configurationWithIdentifier:indexPath previewProvider:^UIViewController *{
+        return [self previewViewControlerWithIndexPath:indexPath];
+    } actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggestedActions) {
+        return nil;
+    }];
+}
+- (UITargetedPreview *)hx_contextMenuPreviewForIdentifier:(id)identifier {
+    if (![identifier isKindOfClass:[NSIndexPath class]]) {
+        return nil;
+    }
+    UICollectionViewCell *cell = [self.collectionView cellForItemAtIndexPath:(NSIndexPath *)identifier];
+    if (!cell) {
+        return nil;
+    }
+    return [[UITargetedPreview alloc] initWithView:cell];
+}
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configuration:(UIContextMenuConfiguration *)configuration highlightPreviewForItemWithIdentifier:(id<NSCopying>)identifier {
+    return [self hx_contextMenuPreviewForIdentifier:(id)identifier];
+}
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)interaction previewForHighlightingMenuWithConfiguration:(UIContextMenuConfiguration *)configuration {
+    return [self hx_contextMenuPreviewForIdentifier:(id)configuration.identifier];
+}
+#pragma clang diagnostic pop
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionCommitAnimating>)animator {
+    UIViewController *previewController = animator.previewViewController;
+    [animator addCompletion:^{
+        [self pushPreviewControler:previewController];
+    }];
 }
 - (void)pushPreviewControler:(UIViewController *)viewController {
     HXPhoto3DTouchViewController *vc = (HXPhoto3DTouchViewController *)viewController;
     HXPhotoViewCell *cell = (HXPhotoViewCell *)[self.collectionView cellForItemAtIndexPath:vc.indexPath];
     if (!self.manager.configuration.singleSelected) {
         HXPhotoPreviewViewController *previewVC = [[HXPhotoPreviewViewController alloc] init];
-        previewVC.photoViewController = self;
         previewVC.delegate = self;
         previewVC.modelArray = self.previewArray;
         previewVC.manager = self.manager;
@@ -1535,7 +1518,6 @@ HX_PhotoEditViewControllerDelegate
     }else {
         if (!self.manager.configuration.singleJumpEdit) {
             HXPhotoPreviewViewController *previewVC = [[HXPhotoPreviewViewController alloc] init];
-            previewVC.photoViewController = self;
             previewVC.delegate = self;
             previewVC.modelArray = self.previewArray;
             previewVC.manager = self.manager;
@@ -1571,7 +1553,6 @@ HX_PhotoEditViewControllerDelegate
                 }
             }else {
                 HXPhotoPreviewViewController *previewVC = [[HXPhotoPreviewViewController alloc] init];
-                previewVC.photoViewController = self;
                 previewVC.delegate = self;
                 previewVC.modelArray = self.previewArray;
                 previewVC.manager = self.manager;
@@ -1732,20 +1713,17 @@ HX_PhotoEditViewControllerDelegate
     
     [self photoPreviewControllerDidSelect:nil model:beforeModel];
     [self collectionViewAddModel:model beforeModel:beforeModel];
-    
-//    [self photoBottomViewDidDoneBtn];
 }
+
 - (void)photoPreviewSingleSelectedClick:(HXPhotoPreviewViewController *)previewController model:(HXPhotoModel *)model {
     [self.manager beforeSelectedListAddPhotoModel:model];
     [self photoBottomViewDidDoneBtn];
 }
+
 #pragma mark - < HX_PhotoEditViewControllerDelegate >
 - (void)photoEditingController:(HX_PhotoEditViewController *)photoEditingVC didFinishPhotoEdit:(HXPhotoEdit *)photoEdit photoModel:(HXPhotoModel *)photoModel {
     if (self.manager.configuration.singleSelected) {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-        [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+        [self setNeedsStatusBarAppearanceUpdate];
         self.isNewEditDismiss = YES;
         [self.manager beforeSelectedListAddPhotoModel:photoModel];
         [self photoBottomViewDidDoneBtn];
@@ -1802,7 +1780,6 @@ HX_PhotoEditViewControllerDelegate
         return;
     }
     HXPhotoPreviewViewController *previewVC = [[HXPhotoPreviewViewController alloc] init];
-    previewVC.photoViewController = self;
     previewVC.delegate = self;
     previewVC.modelArray = [NSMutableArray arrayWithArray:[self.manager selectedArray]];
     previewVC.manager = self.manager;
@@ -1814,11 +1791,11 @@ HX_PhotoEditViewControllerDelegate
 - (void)photoBottomViewDidDoneBtn {
     if (self.manager.configuration.requestImageAfterFinishingSelection) {
         if ([self.navigationController.viewControllers.lastObject isKindOfClass:[HXPhotoPreviewViewController class]]) {
-            self.navigationController.navigationBar.userInteractionEnabled = NO;
+            self.navigationController.viewControllers.lastObject.hx_navigationBar.userInteractionEnabled = NO;
         }
         if (self.manager.configuration.albumShowMode == HXPhotoAlbumShowModePopup) {
             if (self.manager.configuration.photoListTitleView) {
-                self.navigationController.navigationItem.titleView.userInteractionEnabled = NO;
+                self.hx_navigationBar.titleView.userInteractionEnabled = NO;
             }else {
                 self.albumTitleView.userInteractionEnabled = NO;
             }
@@ -1830,21 +1807,12 @@ HX_PhotoEditViewControllerDelegate
         if (self.manager.configuration.hideOriginalBtn) {
             requestOriginal = self.manager.configuration.requestOriginalImage;
         }
-//        if (requestOriginal) {
-            [self.manager.selectedArray hx_requestImageSeparatelyWithOriginal:requestOriginal completion:^(NSArray<UIImage *> * _Nullable imageArray, NSArray<HXPhotoModel *> * _Nullable errorArray) {
-                if (!weakSelf) {
-                    return;
-                }
-                [weakSelf afterFinishingGetVideoURL];
-            }];
-//        }else {
-//            [self.manager.selectedArray hx_requestImageWithOriginal:requestOriginal completion:^(NSArray<UIImage *> * _Nullable imageArray, NSArray<HXPhotoModel *> * _Nullable errorArray) {
-//                if (!weakSelf) {
-//                    return;
-//                }
-//                [weakSelf afterFinishingGetVideoURL];
-//            }];
-//        }
+        [self.manager.selectedArray hx_requestImageSeparatelyWithOriginal:requestOriginal completion:^(NSArray<UIImage *> * _Nullable imageArray, NSArray<HXPhotoModel *> * _Nullable errorArray) {
+            if (!weakSelf) {
+                return;
+            }
+            [weakSelf afterFinishingGetVideoURL];
+        }];
         return;
     }
     [self dismissVC];
@@ -1890,12 +1858,12 @@ HX_PhotoEditViewControllerDelegate
             self.manager.configuration.photoListChangeTitleViewSelected(NO);
         }
         if (self.manager.configuration.photoListTitleView) {
-            self.navigationItem.titleView.userInteractionEnabled = YES;
+            self.hx_navigationBar.titleView.userInteractionEnabled = YES;
         }else {
             self.albumTitleView.userInteractionEnabled = YES;
         }
     }
-    self.navigationController.navigationBar.userInteractionEnabled = YES;
+    self.navigationController.viewControllers.lastObject.hx_navigationBar.userInteractionEnabled = YES;
     self.navigationController.viewControllers.lastObject.view.userInteractionEnabled = YES;
     [self.navigationController.viewControllers.lastObject.view hx_handleLoading];
     [self cleanSelectedList];
@@ -2060,9 +2028,7 @@ HX_PhotoEditViewControllerDelegate
 }
 - (void)goSetup {
     NSURL *url = [NSURL URLWithString:UIApplicationOpenSettingsURLString];
-    if ([[UIApplication sharedApplication] canOpenURL:url]) {
-        [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
-    }
+    [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
 }
 - (UIView *)albumBgView {
     if (!_albumBgView) {
@@ -2150,17 +2116,7 @@ HX_PhotoEditViewControllerDelegate
         }
         self.albumBgView.hidden = NO;
         self.albumBgView.alpha = 0;
-        UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
         CGFloat navBarHeight = hxNavigationBarHeight;
-        if (orientation == UIInterfaceOrientationPortrait || orientation == UIInterfaceOrientationPortraitUpsideDown || HX_UI_IS_IPAD) {
-            navBarHeight = hxNavigationBarHeight;
-        }else if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft){
-            if ([HXPhotoTools keyWindowScene].statusBarManager.statusBarHidden) {
-                navBarHeight = self.navigationController.navigationBar.hx_h;
-            }else {
-                navBarHeight = self.navigationController.navigationBar.hx_h + 20;
-            }
-        }
         [self.albumView selectCellScrollToCenter];
         if (self.manager.configuration.singleSelected) {
             [UIView animateWithDuration:0.1 delay:0.15 options:0 animations:^{
@@ -2203,7 +2159,8 @@ HX_PhotoEditViewControllerDelegate
 }
 - (HXPhotoBottomView *)bottomView {
     if (!_bottomView) {
-        _bottomView = [[HXPhotoBottomView alloc] initWithFrame:CGRectMake(0, self.view.hx_h - 50 - hxBottomMargin, self.view.hx_w, 50 + hxBottomMargin)];
+        CGFloat bottomMargin = [self hx_listBottomSafeInset];
+        _bottomView = [[HXPhotoBottomView alloc] initWithFrame:CGRectMake(0, self.view.hx_h - 50 - bottomMargin, self.view.hx_w, 50 + bottomMargin)];
         _bottomView.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         _bottomView.manager = self.manager;
         _bottomView.delegate = self;
@@ -2246,23 +2203,17 @@ HX_PhotoEditViewControllerDelegate
 @end
     
 @implementation HXPhotoCameraViewCell
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            if ([HXPhotoCommon photoCommon].isDark) {
-                self.cameraBtn.selected = YES;
-            }else {
-                self.cameraBtn.selected = self.startSession;
-            }
-        }
+- (void)hx_updateColorAppearance {
+    if ([HXPhotoCommon photoCommon].isDark) {
+        self.cameraBtn.selected = YES;
+    }else {
+        self.cameraBtn.selected = self.startSession;
     }
-#endif
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         [self setupUI];
     }
     return self;
@@ -2438,7 +2389,7 @@ HX_PhotoEditViewControllerDelegate
         _lineLayer.lineWidth = 4;
         _lineLayer.lineCap = kCALineCapRound;
         _lineLayer.fillColor = [UIColor clearColor].CGColor;
-        _lineLayer.contentsScale = [UIScreen mainScreen].scale;
+        _lineLayer.contentsScale = HXScreenScale();
     }
     return _lineLayer;
 }
@@ -2454,6 +2405,7 @@ HX_PhotoEditViewControllerDelegate
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         [self.contentView.layer addSublayer:self.lineLayer];
         [self.contentView addSubview:self.textLb];
     }
@@ -2488,16 +2440,8 @@ HX_PhotoEditViewControllerDelegate
     self.lineLayer.path = path.CGPath;
 }
     
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            [self config];
-        }
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self config];
 }
     
 @end
@@ -2522,32 +2466,24 @@ HX_PhotoEditViewControllerDelegate
 @end
 
 @implementation HXPhotoViewCell
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
+- (void)hx_updateColorAppearance {
+    self.selectMaskLayer.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.5].CGColor;
 
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            self.selectMaskLayer.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.5].CGColor;
-
-            UIColor *cellSelectedTitleColor;
-            UIColor *cellSelectedBgColor;
-            if ([HXPhotoCommon photoCommon].isDark) {
-                cellSelectedTitleColor = self.darkSelectedTitleColor;
-                cellSelectedBgColor = self.darkSelectBgColor;
-            }else {
-                cellSelectedTitleColor = self.selectedTitleColor;
-                cellSelectedBgColor = self.selectBgColor;
-            }
-            if ([cellSelectedBgColor isEqual:[UIColor whiteColor]] && !cellSelectedTitleColor) {
-                [self.selectBtn setTitleColor:[UIColor blackColor] forState:UIControlStateSelected];
-            }else {
-                [self.selectBtn setTitleColor:cellSelectedTitleColor forState:UIControlStateSelected];
-            }
-            self.selectBtn.tintColor = cellSelectedBgColor;
-        }
+    UIColor *cellSelectedTitleColor;
+    UIColor *cellSelectedBgColor;
+    if ([HXPhotoCommon photoCommon].isDark) {
+        cellSelectedTitleColor = self.darkSelectedTitleColor;
+        cellSelectedBgColor = self.darkSelectBgColor;
+    }else {
+        cellSelectedTitleColor = self.selectedTitleColor;
+        cellSelectedBgColor = self.selectBgColor;
     }
-#endif
+    if ([cellSelectedBgColor isEqual:[UIColor whiteColor]] && !cellSelectedTitleColor) {
+        [self.selectBtn setTitleColor:[UIColor blackColor] forState:UIControlStateSelected];
+    }else {
+        [self.selectBtn setTitleColor:cellSelectedTitleColor forState:UIControlStateSelected];
+    }
+    self.selectBtn.tintColor = cellSelectedBgColor;
 }
 - (void)willRemoveSubview:(UIView *)subview {
     [super willRemoveSubview:subview];
@@ -2556,6 +2492,7 @@ HX_PhotoEditViewControllerDelegate
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         [self setupUI];
     }
     return self;
@@ -3115,24 +3052,18 @@ HX_PhotoEditViewControllerDelegate
 @end
 
 @implementation HXPhotoViewSectionFooterView
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            if ([HXPhotoCommon photoCommon].isDark) {
-                self.backgroundColor = [UIColor colorWithRed:0.075 green:0.075 blue:0.075 alpha:1];
-            }else {
-                self.backgroundColor = self.bgColor;
-            }
-            [self setVideoCount:self.videoCount];
-        }
+- (void)hx_updateColorAppearance {
+    if ([HXPhotoCommon photoCommon].isDark) {
+        self.backgroundColor = [UIColor colorWithRed:0.075 green:0.075 blue:0.075 alpha:1];
+    }else {
+        self.backgroundColor = self.bgColor;
     }
-#endif
+    [self setVideoCount:self.videoCount];
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         [self setupUI];
     }
     return self;
@@ -3229,23 +3160,21 @@ HX_PhotoEditViewControllerDelegate
 @property (strong, nonatomic) UIButton *editBtn;
 @property (strong, nonatomic) UIActivityIndicatorView *loadingView;
 @property (strong, nonatomic) UIColor *barTintColor;
+@property (strong, nonatomic) UIImage *originalNormalImage;
+@property (strong, nonatomic) UIImage *originalSelectedImage;
+@property (strong, nonatomic) UIColor *originalTitleColor;
+@property (strong, nonatomic) UIColor *originalImageTintColor;
 @end
 
 @implementation HXPhotoBottomView
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            [self setManager:self.manager];
-            [self setSelectCount:self.selectCount];
-        }
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self setManager:self.manager];
+    [self setSelectCount:self.selectCount];
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         [self setupUI];
     }
     return self;
@@ -3301,15 +3230,12 @@ HX_PhotoEditViewControllerDelegate
     [self.previewBtn setTitleColor:themeColor forState:UIControlStateNormal];
     [self.previewBtn setTitleColor:[themeColor colorWithAlphaComponent:0.5] forState:UIControlStateDisabled];
     
-    [self.originalBtn setTitleColor:themeColor forState:UIControlStateNormal];
-    [self.originalBtn setTitleColor:[themeColor colorWithAlphaComponent:0.5] forState:UIControlStateDisabled];
-    
     UIImageRenderingMode rederingMode = self.manager.configuration.changeOriginalTinColor ? UIImageRenderingModeAlwaysTemplate : UIImageRenderingModeAlwaysOriginal;
-    UIImage *originalNormalImage = [[UIImage hx_imageNamed:self.manager.configuration.originalNormalImageName] imageWithRenderingMode:rederingMode];
-    UIImage *originalSelectedImage = [[UIImage hx_imageNamed:self.manager.configuration.originalSelectedImageName] imageWithRenderingMode:rederingMode];
-    [self.originalBtn setImage:originalNormalImage forState:UIControlStateNormal];
-    [self.originalBtn setImage:originalSelectedImage forState:UIControlStateSelected];
-    self.originalBtn.imageView.tintColor = originalBtnImageTintColor;
+    self.originalNormalImage = [[UIImage hx_imageNamed:self.manager.configuration.originalNormalImageName] imageWithRenderingMode:rederingMode];
+    self.originalSelectedImage = [[UIImage hx_imageNamed:self.manager.configuration.originalSelectedImageName] imageWithRenderingMode:rederingMode];
+    self.originalTitleColor = themeColor;
+    self.originalImageTintColor = originalBtnImageTintColor;
+    [self.originalBtn setNeedsUpdateConfiguration];
     
     [self.editBtn setTitleColor:themeColor forState:UIControlStateNormal];
     [self.editBtn setTitleColor:[themeColor colorWithAlphaComponent:0.5] forState:UIControlStateDisabled];
@@ -3325,6 +3251,30 @@ HX_PhotoEditViewControllerDelegate
     if (self.manager.configuration.showOriginalBytesLoading) {
         self.loadingView.color = themeColor;
     }
+    [self hx_updateBottomBackground];
+}
+- (void)hx_updateBottomBackground {
+    BOOL darkBar = self.bgView.barStyle == UIBarStyleBlack || [HXPhotoCommon photoCommon].isDark;
+    UIColor *bgColor = self.barTintColor;
+    if (!bgColor) {
+        bgColor = darkBar ? [UIColor colorWithWhite:0.11 alpha:1] : [UIColor systemBackgroundColor];
+    }
+    BOOL translucent = self.manager.configuration.bottomViewTranslucent && !self.barTintColor;
+    UIToolbarAppearance *appearance = [[UIToolbarAppearance alloc] init];
+    if (translucent) {
+        [appearance configureWithDefaultBackground];
+        appearance.backgroundEffect = [UIBlurEffect effectWithStyle:darkBar ? UIBlurEffectStyleSystemChromeMaterialDark : UIBlurEffectStyleSystemChromeMaterial];
+        appearance.backgroundColor = [bgColor colorWithAlphaComponent:0.92];
+    } else {
+        [appearance configureWithOpaqueBackground];
+        appearance.backgroundColor = bgColor;
+    }
+    appearance.shadowColor = darkBar ? [UIColor colorWithWhite:1 alpha:0.08] : [UIColor colorWithWhite:0 alpha:0.08];
+    self.bgView.standardAppearance = appearance;
+    self.bgView.scrollEdgeAppearance = appearance;
+    self.bgView.compactAppearance = appearance;
+    self.bgView.compactScrollEdgeAppearance = appearance;
+    self.backgroundColor = bgColor;
 }
 - (void)setSelectCount:(NSInteger)selectCount {
     _selectCount = selectCount;
@@ -3395,9 +3345,9 @@ HX_PhotoEditViewControllerDelegate
                 [weakSelf updateLoadingViewWithHidden:YES];
             }
             if (totalDataLengths > 0) {
-                [weakSelf.originalBtn setTitle:[NSString stringWithFormat:@"%@(%@)",[NSBundle hx_localizedStringForKey:@"原图"], totalBytes] forState:UIControlStateNormal];
+                [weakSelf hx_setOriginalButtonTitle:[NSString stringWithFormat:@"%@(%@)",[NSBundle hx_localizedStringForKey:@"原图"], totalBytes]];
             }else {
-                [weakSelf.originalBtn setTitle:[NSBundle hx_localizedStringForKey:@"原图"] forState:UIControlStateNormal];
+                [weakSelf hx_setOriginalButtonTitle:[NSBundle hx_localizedStringForKey:@"原图"]];
             }
             [weakSelf updateOriginalBtnFrame];
         }];
@@ -3410,8 +3360,20 @@ HX_PhotoEditViewControllerDelegate
 }
 - (void)resetOriginalBtn {
     [self.manager.dataOperationQueue cancelAllOperations];
-    [self.originalBtn setTitle:[NSBundle hx_localizedStringForKey:@"原图"] forState:UIControlStateNormal];
+    [self hx_setOriginalButtonTitle:[NSBundle hx_localizedStringForKey:@"原图"]];
     [self updateOriginalBtnFrame];
+}
+- (void)hx_setOriginalButtonTitle:(NSString *)title {
+    UIButtonConfiguration *configuration = self.originalBtn.configuration;
+    configuration.title = title;
+    self.originalBtn.configuration = configuration;
+}
+- (CGFloat)hx_bottomContentCenterY {
+    CGFloat contentHeight = self.hx_h - self.safeAreaInsets.bottom;
+    if (contentHeight < 1) {
+        contentHeight = self.hx_h;
+    }
+    return contentHeight / 2.0;
 }
 - (void)changeDoneBtnFrame {
     CGFloat width = self.doneBtn.titleLabel.hx_getTextWidth;
@@ -3419,22 +3381,22 @@ HX_PhotoEditViewControllerDelegate
     if (self.doneBtn.hx_w < 60) {
         self.doneBtn.hx_w = 60;
     }
-    self.doneBtn.hx_x = self.hx_w - 12 - self.doneBtn.hx_w;
+    self.doneBtn.hx_x = self.hx_w - 12 - self.safeAreaInsets.right - self.doneBtn.hx_w;
+    self.doneBtn.hx_centerY = [self hx_bottomContentCenterY];
 }
 - (void)updateOriginalBtnFrame {
-    if (self.editBtn.hidden) {
-        self.originalBtn.frame = CGRectMake(CGRectGetMaxX(self.previewBtn.frame) + 10, 0, 30, 50);
-        
-    }else {
-        self.originalBtn.frame = CGRectMake(CGRectGetMaxX(self.editBtn.frame) + 10, 0, 30, 50);
+    CGFloat originX = CGRectGetMaxX(self.editBtn.hidden ? self.previewBtn.frame : self.editBtn.frame) + 10;
+    NSString *title = self.originalBtn.configuration.title ?: @"";
+    CGFloat textWidth = ceil([title boundingRectWithSize:CGSizeMake(CGFLOAT_MAX, 50) options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:16]} context:nil].size.width);
+    UIImage *image = self.originalBtn.isSelected ? self.originalSelectedImage : self.originalNormalImage;
+    CGFloat imageWidth = image.size.width > 1 ? image.size.width : 22;
+    CGFloat buttonWidth = textWidth + imageWidth + 5 + 8;
+    CGFloat maxWidth = self.doneBtn.hx_x - 12 - originX;
+    if (maxWidth > 0 && buttonWidth > maxWidth) {
+        buttonWidth = maxWidth;
     }
-    self.originalBtn.hx_w = self.originalBtn.titleLabel.hx_getTextWidth + 30;
-    if (CGRectGetMaxX(self.originalBtn.frame) > self.doneBtn.hx_x - 25) {
-        CGFloat w = self.doneBtn.hx_x - 5 - self.originalBtn.hx_x;
-        self.originalBtn.hx_w = w < 0 ? 30 : w;
-    }
-    
-    self.originalBtn.titleEdgeInsets = UIEdgeInsetsMake(0, 5 , 0, 0);
+    self.originalBtn.frame = CGRectMake(originX, 0, buttonWidth, 50);
+    self.originalBtn.hx_centerY = [self hx_bottomContentCenterY];
 }
 - (void)updateLoadingViewWithHidden:(BOOL)hidden {
     if (hidden && self.loadingView.hidden) {
@@ -3444,7 +3406,7 @@ HX_PhotoEditViewControllerDelegate
         return;
     }
     self.loadingView.hx_x = CGRectGetMaxX(self.originalBtn.frame) - 5;
-    self.loadingView.hx_centerY = self.originalBtn.hx_h / 2;
+    self.loadingView.hx_centerY = self.originalBtn.hx_centerY;
     if (hidden) {
         [self.loadingView stopAnimating];
     }else {
@@ -3475,16 +3437,19 @@ HX_PhotoEditViewControllerDelegate
 - (void)layoutSubviews {
     [super layoutSubviews];
     
+    CGFloat centerY = [self hx_bottomContentCenterY];
+    CGFloat left = 12 + self.safeAreaInsets.left;
     self.bgView.frame = self.bounds;
-    self.previewBtn.frame = CGRectMake(12, 0, 0, 50);
+    self.previewBtn.frame = CGRectMake(left, 0, 0, 50);
     self.previewBtn.hx_w = self.previewBtn.titleLabel.hx_getTextWidth;
-    self.previewBtn.center = CGPointMake(self.previewBtn.center.x, 25);
+    self.previewBtn.center = CGPointMake(self.previewBtn.center.x, centerY);
     
     self.editBtn.frame = CGRectMake(CGRectGetMaxX(self.previewBtn.frame) + 10, 0, 0, 50);
     self.editBtn.hx_w = self.editBtn.titleLabel.hx_getTextWidth;
+    self.editBtn.center = CGPointMake(self.editBtn.center.x, centerY);
     
     self.doneBtn.frame = CGRectMake(0, 0, 60, 30);
-    self.doneBtn.center = CGPointMake(self.doneBtn.center.x, 25);
+    self.doneBtn.center = CGPointMake(self.doneBtn.center.x, centerY);
     [self changeDoneBtnFrame];
     
     [self updateOriginalBtnFrame];
@@ -3521,11 +3486,37 @@ HX_PhotoEditViewControllerDelegate
 }
 - (UIButton *)originalBtn {
     if (!_originalBtn) {
-        _originalBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        [_originalBtn setTitle:[NSBundle hx_localizedStringForKey:@"原图"] forState:UIControlStateNormal];
+        UIButtonConfiguration *configuration = [UIButtonConfiguration plainButtonConfiguration];
+        configuration.title = [NSBundle hx_localizedStringForKey:@"原图"];
+        configuration.imagePadding = 5;
+        configuration.imagePlacement = NSDirectionalRectEdgeLeading;
+        configuration.contentInsets = NSDirectionalEdgeInsetsZero;
+        configuration.titleLineBreakMode = NSLineBreakByTruncatingTail;
+        configuration.background.backgroundColor = [UIColor clearColor];
+        configuration.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
+            NSMutableDictionary *attributes = [incoming mutableCopy];
+            attributes[NSFontAttributeName] = [UIFont systemFontOfSize:16];
+            return attributes;
+        };
+        _originalBtn = [UIButton buttonWithConfiguration:configuration primaryAction:nil];
+        _originalBtn.translatesAutoresizingMaskIntoConstraints = YES;
         [_originalBtn addTarget:self action:@selector(didOriginalClick:) forControlEvents:UIControlEventTouchUpInside];
-        _originalBtn.titleLabel.font = [UIFont systemFontOfSize:16];
-        _originalBtn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+        HXWeakSelf
+        _originalBtn.configurationUpdateHandler = ^(UIButton *button) {
+            UIButtonConfiguration *updated = button.configuration;
+            UIImage *image = button.selected ? weakSelf.originalSelectedImage : weakSelf.originalNormalImage;
+            if (weakSelf.originalImageTintColor && image.renderingMode == UIImageRenderingModeAlwaysTemplate) {
+                image = [image imageWithTintColor:weakSelf.originalImageTintColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+            }
+            updated.image = image;
+            updated.imagePadding = 5;
+            updated.imagePlacement = NSDirectionalRectEdgeLeading;
+            updated.contentInsets = NSDirectionalEdgeInsetsZero;
+            updated.titleLineBreakMode = NSLineBreakByTruncatingTail;
+            UIColor *titleColor = weakSelf.originalTitleColor ?: [UIColor whiteColor];
+            updated.baseForegroundColor = button.enabled ? titleColor : [titleColor colorWithAlphaComponent:0.5];
+            button.configuration = updated;
+        };
     }
     return _originalBtn;
 }
@@ -3543,6 +3534,7 @@ HX_PhotoEditViewControllerDelegate
 - (UIActivityIndicatorView *)loadingView {
     if (!_loadingView) {
         _loadingView = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+        _loadingView.color = [UIColor whiteColor];
         _loadingView.hidden = YES;
         [self addSubview:_loadingView];
     }

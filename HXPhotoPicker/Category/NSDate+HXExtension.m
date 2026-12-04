@@ -122,8 +122,6 @@
         locale = [[NSLocale alloc] initWithLocaleIdentifier:@"ko"];
     }else if (type == HXPhotoLanguageTypeEn) {
         locale = [[NSLocale alloc] initWithLocaleIdentifier:@"en"];
-    }else if (type == HXPhotoLanguageTypeId) {
-        locale = [[NSLocale alloc] initWithLocaleIdentifier:@"id"];
     }
     if (locale) {
         [dateday setLocale:locale];
@@ -189,24 +187,6 @@
             break;
         case HXPhotoLanguageTypeKo:
             locale = [[NSLocale alloc] initWithLocaleIdentifier:@"ko"];
-            break;
-        case HXPhotoLanguageTypeId:
-            locale = [[NSLocale alloc] initWithLocaleIdentifier:@"id"];
-            break;
-        case HXPhotoLanguageTypeFil:
-            locale = [[NSLocale alloc] initWithLocaleIdentifier:@"fil"];
-            break;
-        case HXPhotoLanguageTypeMs:
-            locale = [[NSLocale alloc] initWithLocaleIdentifier:@"ms"];
-            break;
-        case HXPhotoLanguageTypeTh:
-            locale = [[NSLocale alloc] initWithLocaleIdentifier:@"th"];
-            break;
-        case HXPhotoLanguageTypeVi:
-            locale = [[NSLocale alloc] initWithLocaleIdentifier:@"vi"];
-            break;
-        case HXPhotoLanguageTypePl:
-            locale = [[NSLocale alloc] initWithLocaleIdentifier:@"pl"];
             break;
         default:
             break;

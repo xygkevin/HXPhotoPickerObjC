@@ -12,12 +12,12 @@
 #import "HXPhotoCustomNavigationBar.h"
 #import "WxMomentPublishViewController.h"
 #import "WxMomentViewCell.h"
+#import "UIView+HXExtension.h"
 
 @interface WxMomentViewController ()<UITableViewDataSource, UITableViewDelegate, HXCustomCameraViewControllerDelegate, HXCustomNavigationControllerDelegate>
 @property (weak, nonatomic) IBOutlet UITableView *tableView;
 @property (strong, nonatomic) WxMomentHeaderView *headerView;
 @property (strong, nonatomic) HXPhotoCustomNavigationBar *customNavBar;
-@property (strong, nonatomic) UINavigationItem *navItem;
 @property (strong, nonatomic) HXPhotoManager *photoManager;
 @property (strong, nonatomic) CAGradientLayer *topMaskLayer;
 @property (strong, nonatomic) UIView *topView;
@@ -26,14 +26,9 @@
 
 @implementation WxMomentViewController
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [self preferredStatusBarUpdateAnimation];
-        [self changeStatus];
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self preferredStatusBarUpdateAnimation];
+    [self changeStatus];
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
     return UIStatusBarStyleLightContent;
@@ -41,12 +36,9 @@
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-    [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
+    [self setNeedsStatusBarAppearanceUpdate];
     [self.navigationController setNavigationBarHidden:YES animated:YES];
 }
 - (void)viewWillDisappear:(BOOL)animated {
@@ -54,62 +46,29 @@
     [self.navigationController setNavigationBarHidden:NO animated:YES];
 }
 - (void)changeStatus {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-            return;
-        }
-    }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
 - (void)photoListAddClick {
-#ifdef __IPHONE_14_0
-    if (@available(iOS 14, *)) {
-        [[PHPhotoLibrary sharedPhotoLibrary] presentLimitedLibraryPickerFromViewController:[HXPhotoTools keyWindow].rootViewController.navigationController];
-    }
-#endif
+    [[PHPhotoLibrary sharedPhotoLibrary] presentLimitedLibraryPickerFromViewController:self.view.hx_keyWindow.rootViewController.navigationController];
 }
 - (HXPhotoManager *)photoManager {
     if (!_photoManager) {
         _photoManager = [[HXPhotoManager alloc] initWithType:HXPhotoManagerSelectedTypePhotoAndVideo];
-//        _photoManager.assetFilter = ^BOOL(HXAlbumModel *albumModel, PHAsset *asset) {
-//            if (!asset.location) {
-//                return YES;
-//            }
-//            // 经纬度
-////            asset.location.coordinate;
-//
-//            return NO;
-//        };
-//        _photoManager.assetCollectionFilter = ^BOOL(PHAssetCollection *collection) {
-//            
-//            return YES;
-//        };
         _photoManager.configuration.type = HXConfigurationTypeWXMoment;
         _photoManager.configuration.localFileName = @"hx_WxMomentPhotoModels";
         _photoManager.configuration.showOriginalBytes = YES;
         _photoManager.configuration.showOriginalBytesLoading = YES;
-        _photoManager.configuration.languageType = HXPhotoLanguageTypeEn;
-//        _photoManager.configuration.clarityScale = 2.f;
         HXWeakSelf
         _photoManager.viewWillAppear = ^(UIViewController *viewController) {
             NSSLog(@"%@：viewWillAppear", viewController.class);
         };
         // 添加一个可以更改可查看照片的数据
-        _photoManager.configuration.navigationBar = ^(UINavigationBar *navigationBar, UIViewController *viewController) {
-            
-#ifdef __IPHONE_14_0
-            if (@available(iOS 14, *)) {
-                if ([HXPhotoTools authorizationStatus] == PHAuthorizationStatusLimited) {
-                    if ([viewController isKindOfClass:[HXPhotoViewController class]]) {
-                        viewController.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"添加" style:UIBarButtonItemStylePlain target:weakSelf action:@selector(photoListAddClick)];
-                    }
+        _photoManager.configuration.navigationBar = ^(HXPhotoCustomNavigationBar *navigationBar, UIViewController *viewController) {
+            if ([HXPhotoTools authorizationStatus] == PHAuthorizationStatusLimited) {
+                if ([viewController isKindOfClass:[HXPhotoViewController class]]) {
+                    [navigationBar hx_setRightTitle:@"添加" target:weakSelf action:@selector(photoListAddClick)];
                 }
             }
-#endif
         };
 #if HasSDWebImage
         // 先导入了SDWebImage
@@ -133,31 +92,20 @@
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
     
     self.navigationController.interactivePopGestureRecognizer.delegate = (id)self;
     self.title = nil;
     self.view.backgroundColor = [UIColor whiteColor];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return [UIColor hx_colorWithHexStr:@"#191918"];
-            }
-            return UIColor.whiteColor;
-        }];
-    }
-#endif
+    self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return [UIColor hx_colorWithHexStr:@"#191918"];
+        }
+        return UIColor.whiteColor;
+    }];
     [self.view addSubview:self.topView];
     [self.view addSubview:self.customNavBar];
-#ifdef __IPHONE_11_0
-    if (@available(iOS 11.0, *)) {
-        self.tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-#else
-    if ((NO)) {
-#endif
-    } else {
-        self.automaticallyAdjustsScrollViewInsets = NO;
-    }
+    self.tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     self.tableView.tableHeaderView = self.headerView;
     [self.tableView registerNib:[UINib nibWithNibName:NSStringFromClass([WxMomentViewCell class]) bundle:nil] forCellReuseIdentifier:@"WxMomentViewCellId"];
     // 获取保存在本地文件中的模型数组
@@ -258,20 +206,12 @@
 - (HXPhotoCustomNavigationBar *)customNavBar {
     if (!_customNavBar) {
         _customNavBar = [[HXPhotoCustomNavigationBar alloc] initWithFrame:CGRectMake(0, 0, HX_ScreenWidth, hxNavigationBarHeight)];
+        _customNavBar.transparentBackground = YES;
         _customNavBar.tintColor = [UIColor whiteColor];
-        [_customNavBar setBackgroundImage:[UIImage hx_imageWithColor:[UIColor clearColor] havingSize:CGSizeMake(HX_ScreenWidth, hxNavigationBarHeight)] forBarMetrics:UIBarMetricsDefault];
-        [_customNavBar setShadowImage:[UIImage new]];
-        [_customNavBar pushNavigationItem:self.navItem animated:NO];
+        [_customNavBar hx_setLeftImage:[UIImage imageNamed:@"hotweibo_back_icon"] target:self action:@selector(backClick)];
+        [_customNavBar hx_setRightImage:[UIImage hx_imageNamed:@"hx_camera_overturn"] target:self action:@selector(didNavItemClick)];
     }
     return _customNavBar;
-}
-- (UINavigationItem *)navItem {
-    if (!_navItem) {
-        _navItem = [[UINavigationItem alloc] init];
-        _navItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage imageNamed:@"hotweibo_back_icon"] style:UIBarButtonItemStylePlain target:self action:@selector(backClick)];
-        _navItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage hx_imageNamed:@"hx_camera_overturn"] style:UIBarButtonItemStylePlain target:self action:@selector(didNavItemClick)];
-    }
-    return _navItem;
 }
 
 - (UIView *)topView {

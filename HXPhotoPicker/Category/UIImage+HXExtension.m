@@ -76,7 +76,7 @@
             }
             //获取每张图的播放时间
             duration += [self frameDurationAtIndex:i source:source];
-            [images addObject:[UIImage imageWithCGImage:image scale:[UIScreen mainScreen].scale orientation:UIImageOrientationUp]];
+            [images addObject:[UIImage imageWithCGImage:image scale:HXScreenScale() orientation:UIImageOrientationUp]];
             CGImageRelease(image);
         }
         if (!duration) {//如果播放时间为空
@@ -144,29 +144,22 @@
 
 - (UIImage *)hx_normalizedImage {
     if (self.imageOrientation == UIImageOrientationUp) return self;
-    
-    UIGraphicsBeginImageContextWithOptions(self.size, NO, self.scale);
-    [self drawInRect:(CGRect){0, 0, self.size}];
-    UIImage *normalizedImage = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    return normalizedImage;
+    CGSize size = self.size;
+    return HXGraphicsImage(size, self.scale, NO, ^(CGContextRef context) {
+        [self drawInRect:(CGRect){CGPointZero, size}];
+    });
 }
 
 - (UIImage *)hx_scaleImagetoScale:(float)scaleSize {
-    
-    UIGraphicsBeginImageContext(CGSizeMake(self.size.width * scaleSize, self.size.height * scaleSize));
-                                
-    [self drawInRect:CGRectMake(0, 0, self.size.width * scaleSize, self.size.height * scaleSize)];
-    UIImage *scaledImage = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-
-    return scaledImage;
+    CGSize size = CGSizeMake(self.size.width * scaleSize, self.size.height * scaleSize);
+    return HXGraphicsImage(size, 1, NO, ^(CGContextRef context) {
+        [self drawInRect:CGRectMake(0, 0, size.width, size.height)];
+    });
 }
 
 - (UIImage *)hx_rotationImage:(UIImageOrientation)orient {
     CGRect bnds = CGRectZero;
     UIImage* copy = nil;
-    CGContextRef ctxt = nil;
     CGImageRef imag = self.CGImage;
     CGRect rect = CGRectZero;
     CGAffineTransform tran = CGAffineTransformIdentity;
@@ -232,31 +225,23 @@
             return self;
     }
     
-    UIGraphicsBeginImageContext(bnds.size);
-    ctxt = UIGraphicsGetCurrentContext();
-    
-    switch (orient)
-    {
-        case UIImageOrientationLeft:
-        case UIImageOrientationLeftMirrored:
-        case UIImageOrientationRight:
-        case UIImageOrientationRightMirrored:
-            CGContextScaleCTM(ctxt, -1.0, 1.0);
-            CGContextTranslateCTM(ctxt, -rect.size.height, 0.0);
-            break;
-            
-        default:
-            CGContextScaleCTM(ctxt, 1.0, -1.0);
-            CGContextTranslateCTM(ctxt, 0.0, -rect.size.height);
-            break;
-    }
-    
-    CGContextConcatCTM(ctxt, tran);
-    CGContextDrawImage(UIGraphicsGetCurrentContext(), rect, imag);
-    
-    copy = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    
+    copy = HXGraphicsImage(bnds.size, 1, NO, ^(CGContextRef ctxt) {
+        switch (orient) {
+            case UIImageOrientationLeft:
+            case UIImageOrientationLeftMirrored:
+            case UIImageOrientationRight:
+            case UIImageOrientationRightMirrored:
+                CGContextScaleCTM(ctxt, -1.0, 1.0);
+                CGContextTranslateCTM(ctxt, -rect.size.height, 0.0);
+                break;
+            default:
+                CGContextScaleCTM(ctxt, 1.0, -1.0);
+                CGContextTranslateCTM(ctxt, 0.0, -rect.size.height);
+                break;
+        }
+        CGContextConcatCTM(ctxt, tran);
+        CGContextDrawImage(ctxt, rect, imag);
+    });
     return copy;
 }
 /** 交换宽和高 */
@@ -270,17 +255,10 @@ static CGRect swapWidthAndHeight(CGRect rect) {
 }
 
 + (UIImage *)hx_imageWithColor:(UIColor *)color havingSize:(CGSize)size {
-    CGRect rect = CGRectMake(0.0f, 0.0f, size.width, size.height);
-    UIGraphicsBeginImageContext(rect.size);
-    CGContextRef context = UIGraphicsGetCurrentContext();
-    
-    CGContextSetFillColorWithColor(context, [color CGColor]);
-    CGContextFillRect(context, rect);
-    
-    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    
-    return image;
+    return HXGraphicsImage(size, 1, NO, ^(CGContextRef context) {
+        CGContextSetFillColorWithColor(context, color.CGColor);
+        CGContextFillRect(context, CGRectMake(0, 0, size.width, size.height));
+    });
 }
 - (UIImage *)hx_cropInRect:(CGRect)rect {
     if (CGPointEqualToPoint(CGPointZero, rect.origin) && CGSizeEqualToSize(self.size, rect.size)) {
@@ -297,34 +275,21 @@ static CGRect swapWidthAndHeight(CGRect rect) {
     return smallImage;
 }
 - (UIImage *)hx_roundClipingImage {
-    UIGraphicsBeginImageContext(self.size);
-    UIBezierPath *path = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, self.size.width, self.size.height)];
-    [path addClip];
-    [self drawAtPoint:CGPointZero];
-    UIImage *newImage = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    return newImage;
+    CGSize size = self.size;
+    return HXGraphicsImage(size, 1, NO, ^(CGContextRef context) {
+        UIBezierPath *path = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, size.width, size.height)];
+        [path addClip];
+        [self drawAtPoint:CGPointZero];
+    });
 }
 - (UIImage *)hx_scaleToFillSize:(CGSize)size {
     if (CGSizeEqualToSize(self.size, size)) {
         return self;
     }
     
-    // 创建一个context
-    // 并把它设置成为当前正在使用的context
-    UIGraphicsBeginImageContextWithOptions(size, NO, self.scale);
-    
-    // 绘制改变大小的图片
-    [self drawInRect:CGRectMake(0, 0, size.width, size.height)];
-    
-    // 从当前context中创建一个改变大小后的图片
-    UIImage* scaledImage = UIGraphicsGetImageFromCurrentImageContext();
-    
-    // 使当前的context出堆栈
-    UIGraphicsEndImageContext();
-    
-    // 返回新的改变大小后的图片
-    return scaledImage;
+    return HXGraphicsImage(size, self.scale, NO, ^(CGContextRef context) {
+        [self drawInRect:CGRectMake(0, 0, size.width, size.height)];
+    });
 }
 /** 合并图片（图片大小一致） */
 - (UIImage *)hx_mergeimages:(NSArray <UIImage *>*)images {
@@ -333,29 +298,26 @@ static CGRect swapWidthAndHeight(CGRect rect) {
         size.width /= 2;
         size.height /= 2;
     }
-    UIGraphicsBeginImageContextWithOptions(size ,NO, 0);
-    [self drawInRect:CGRectMake(0, 0, size.width, size.height)];
-    for (UIImage *image in images) {
-        size = image.size;
-        while (size.width * size.height > 3 * 1000 * 1000) {
-            size.width /= 2;
-            size.height /= 2;
+    return HXGraphicsImage(size, 0, NO, ^(CGContextRef context) {
+        [self drawInRect:CGRectMake(0, 0, size.width, size.height)];
+        for (UIImage *image in images) {
+            CGSize imageSize = image.size;
+            while (imageSize.width * imageSize.height > 3 * 1000 * 1000) {
+                imageSize.width /= 2;
+                imageSize.height /= 2;
+            }
+            [image drawInRect:CGRectMake(0, 0, imageSize.width, imageSize.height)];
         }
-        [image drawInRect:CGRectMake(0, 0, size.width, size.height)];
-    }
-    UIImage *mergeImage = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    return mergeImage;
+    });
 }
 /** 合并图片(图片大小以第一张为准) */
 + (UIImage *)hx_mergeimages:(NSArray <UIImage *>*)images {
-    UIGraphicsBeginImageContextWithOptions(images.firstObject.size ,NO, 0);
-    for (UIImage *image in images) {
-        [image drawInRect:CGRectMake(0, 0, image.size.width, image.size.height)];
-    }
-    UIImage *mergeImage = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    return mergeImage;
+    UIImage *firstImage = images.firstObject;
+    return HXGraphicsImage(firstImage.size, 0, NO, ^(CGContextRef context) {
+        for (UIImage *image in images) {
+            [image drawInRect:CGRectMake(0, 0, image.size.width, image.size.height)];
+        }
+    });
 }
 + (CGSize)hx_scaleImageSizeBySize:(CGSize)imageSize targetSize:(CGSize)size isBoth:(BOOL)isBoth {
     
@@ -426,20 +388,8 @@ static CGRect swapWidthAndHeight(CGRect rect) {
     int xPos = (size.width - width)/2;
     int yPos = (size.height-height)/2;
     
-    // 创建一个context
-    // 并把它设置成为当前正在使用的context
-    UIGraphicsBeginImageContextWithOptions(size, NO, self.scale);
-    
-    // 绘制改变大小的图片
-    [self drawInRect:CGRectMake(xPos, yPos, width, height)];
-    
-    // 从当前context中创建一个改变大小后的图片
-    UIImage* scaledImage = UIGraphicsGetImageFromCurrentImageContext();
-    
-    // 使当前的context出堆栈
-    UIGraphicsEndImageContext();
-    
-    // 返回新的改变大小后的图片
-    return scaledImage;
+    return HXGraphicsImage(size, self.scale, NO, ^(CGContextRef context) {
+        [self drawInRect:CGRectMake(xPos, yPos, width, height)];
+    });
 }
 @end

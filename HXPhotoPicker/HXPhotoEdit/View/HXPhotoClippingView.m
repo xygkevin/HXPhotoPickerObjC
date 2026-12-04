@@ -75,14 +75,8 @@ NSString *const kHXClippingViewData_zoomingView = @"HXClippingViewData_zoomingVi
     self.showsHorizontalScrollIndicator = NO;
     self.showsVerticalScrollIndicator = NO;
     
-    if (@available(iOS 11.0, *)){
-        [self setContentInsetAdjustmentBehavior:UIScrollViewContentInsetAdjustmentNever];
-    }
-    
-    if (@available(iOS 13.0, *)) {
-        self.automaticallyAdjustsScrollIndicatorInsets = NO;
-    }
-    
+    self.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    self.automaticallyAdjustsScrollIndicatorInsets = NO;
     self.backgroundColor = [UIColor clearColor];
     self.clipsToBounds = NO;
     self.delegate = self;
@@ -149,9 +143,9 @@ NSString *const kHXClippingViewData_zoomingView = @"HXClippingViewData_zoomingVi
     [self setZoomScale:1.f];
     if (image) {
         if (self.frame.size.width < self.frame.size.height) {
-            self.defaultMaximumZoomScale = [UIScreen mainScreen].bounds.size.width * HXDefaultMaximumZoomScale / self.frame.size.width;
+            self.defaultMaximumZoomScale = HX_ScreenWidth * HXDefaultMaximumZoomScale / self.frame.size.width;
         } else {
-            self.defaultMaximumZoomScale = [UIScreen mainScreen].bounds.size.height * HXDefaultMaximumZoomScale / self.frame.size.height;
+            self.defaultMaximumZoomScale = HX_ScreenHeight * HXDefaultMaximumZoomScale / self.frame.size.height;
         }
         self.maximumZoomScale = self.defaultMaximumZoomScale;
     }

@@ -22,7 +22,6 @@
 #import "HXPhotoPicker.h"
 #import "Demo11ViewController.h"
 #import "Demo12ViewController.h"
-//#import "Demo13ViewController.h"
 #import "Demo14ViewController.h"
 #import "Demo15ViewController.h"
 
@@ -49,13 +48,9 @@ static NSString *const kCellIdentifier = @"cell_identifier";
 @implementation ViewController
  
 - (UIStatusBarStyle)preferredStatusBarStyle {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            return UIStatusBarStyleLightContent;
-        }
+    if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+        return UIStatusBarStyleLightContent;
     }
-#endif
     return UIStatusBarStyleDefault;
 }
 - (void)viewDidAppear:(BOOL)animated {
@@ -74,30 +69,16 @@ static NSString *const kCellIdentifier = @"cell_identifier";
     [super viewWillAppear:animated];
     [self changeStatus];
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
+
 - (void)changeStatus {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-            return;
-        }
-    }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDefault animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [self preferredStatusBarUpdateAnimation];
-        self.view.backgroundColor = [UIColor systemBackgroundColor];
-//        self.label.textColor = UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor whiteColor] : [UIColor blackColor];
-        [self changeStatus];
-    }
-#endif
+
+- (void)hx_updateColorAppearance {
+    [self preferredStatusBarUpdateAnimation];
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+
+    [self changeStatus];
 }
 - (NSArray *)list
 {
@@ -155,37 +136,18 @@ static NSString *const kCellIdentifier = @"cell_identifier";
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    // Do any additional setup after loading the view, typically from a nib.
-    // 请不要设置导航栏的背景图片为空
-//    [[UINavigationBar appearance] setShadowImage:[UIImage new]];
-//    [[UINavigationBar appearance] setBackgroundImage:[UIImage imageNamed:@"APPCityPlayer_bannerGame"] forBarMetrics:UIBarMetricsDefault];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
 
     self.showAlertCompletion = NO;
     self.title = @"Demo 1 ~ 14";
     UITableView *tableView;
-    if (@available(iOS 13.0, *)) {
-        tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStyleInsetGrouped];
-    } else {
-        tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStyleGrouped];
-    }
+    tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStyleInsetGrouped];
     tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     tableView.tableFooterView = [[UIView alloc] init];
     tableView.dataSource = self;
     tableView.delegate = self;
     tableView.rowHeight = 70;
     [self.view addSubview:tableView];
-//    YYFPSLabel *label = [[YYFPSLabel alloc] initWithFrame:CGRectMake(40, hxTopMargin ? hxTopMargin - 10: 10 , 100, 30)];
-//    self.view.backgroundColor = [UIColor whiteColor];
-//#ifdef __IPHONE_13_0
-//    if (@available(iOS 13.0, *)) {
-//        self.view.backgroundColor = [UIColor systemBackgroundColor];
-//        label.textColor = UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor whiteColor] : [UIColor hx_colorWithHexStr:@"#191918"];
-//    }
-//#endif
-//    [[HXPhotoTools keyWindow] addSubview:label];
-//    self.label = label;
-
-//     [UINavigationBar appearance].translucent = NO;
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     return 1;

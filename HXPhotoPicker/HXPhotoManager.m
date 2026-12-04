@@ -112,9 +112,8 @@
     self.endSelectedCameraPhotos = [NSMutableArray array];
     self.endSelectedCameraVideos = [NSMutableArray array]; 
     self.iCloudUploadArray = [NSMutableArray array];
-    self.supportLivePhoto = YES;
     
-//    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
+    self.supportLivePhoto = YES;
 }
 - (HXPhotoConfiguration *)configuration {
     if (!_configuration) {
@@ -473,16 +472,9 @@
     if (!albums.count) {
         BOOL created = NO;
         PHAuthorizationStatus status = [HXPhotoTools authorizationStatus];
-        if (status == PHAuthorizationStatusAuthorized) {
+        if (status == PHAuthorizationStatusAuthorized || status == PHAuthorizationStatusLimited) {
             created = YES;
         }
-#ifdef __IPHONE_14_0
-        else if (@available(iOS 14, *)) {
-            if (status == PHAuthorizationStatusLimited) {
-                created = YES;
-            }
-        }
-#endif
         if (created) {
             HXPhotoModel *photoMd = self.cameraList.firstObject;
             HXAlbumModel *albumModel;
@@ -518,13 +510,17 @@
 - (HXPhotoModel *)photoModelWithAsset:(PHAsset *)asset {
     HXPhotoModel *photoModel = [[HXPhotoModel alloc] init];
     photoModel.asset = asset;
-    // ios13之后可能不准，但是无关紧要。
-    // 因为在获取的时候已经做了iCloud判断了。这里只是在展示的时候方便辨别
-    BOOL isICloud;
-    if (@available(iOS 26.0, *)) {
-        isICloud = NO;
-    } else {
+    // isCloudPlaceholder 是私有属性，新系统已移除，直接 KVC 会抛 NSUnknownKeyException。
+    // 这里只用于列表展示云朵标识，真正获取资源时仍会再判断是否在 iCloud。
+    BOOL isICloud = NO;
+    if ([asset respondsToSelector:NSSelectorFromString(@"isCloudPlaceholder")]) {
         isICloud = [[asset valueForKey:@"isCloudPlaceholder"] boolValue];
+    } else {
+        PHAssetResource *resource = [PHAssetResource assetResourcesForAsset:asset].firstObject;
+        if ([resource respondsToSelector:NSSelectorFromString(@"isLocallyAvailable")] ||
+            [resource respondsToSelector:NSSelectorFromString(@"locallyAvailable")]) {
+            isICloud = ![[resource valueForKey:@"locallyAvailable"] boolValue];
+        }
     }
     if (isICloud) {
         if (_iCloudAssetArray.count) {
@@ -1686,10 +1682,10 @@
 }
 - (BOOL)saveLocalModelsToFile {
     self.localModels = self.afterSelectedArray.copy;
-    NSMutableData *data = [[NSMutableData alloc] init];
-    NSKeyedArchiver *archiver = [[NSKeyedArchiver alloc] initForWritingWithMutableData:data];
+    NSKeyedArchiver *archiver = [[NSKeyedArchiver alloc] initRequiringSecureCoding:NO];
     [archiver encodeObject:self.afterSelectedArray forKey:HXEncodeKey];
     [archiver finishEncoding];
+    NSData *data = archiver.encodedData;
     NSString *toFileName = [HXPhotoPickerLocalModelsPath stringByAppendingPathComponent:HXDiskCacheFileNameForKey(self.configuration.localFileName, NO)];
     NSFileManager *fileManager = [NSFileManager defaultManager];
     if (![fileManager fileExistsAtPath:HXPhotoPickerLocalModelsPath]) {
@@ -1708,7 +1704,7 @@
 - (NSArray<HXPhotoModel *> *)getLocalModelsInFileWithAddData:(BOOL)addData {
     NSString *toFileName = [HXPhotoPickerLocalModelsPath stringByAppendingPathComponent:HXDiskCacheFileNameForKey(self.configuration.localFileName, NO)];
     NSData *undata = [[NSData alloc] initWithContentsOfFile:toFileName];
-    NSKeyedUnarchiver *unarchiver = [[NSKeyedUnarchiver alloc] initForReadingWithData:undata];
+    NSKeyedUnarchiver *unarchiver = [[NSKeyedUnarchiver alloc] initForReadingFromData:undata error:nil];
     NSArray *tempArray = [unarchiver decodeObjectForKey:HXEncodeKey];
     [unarchiver finishDecoding];
     NSMutableArray *modelArray = @[].mutableCopy;

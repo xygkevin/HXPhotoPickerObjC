@@ -7,6 +7,7 @@
 //
 
 #import "HXPhotoViewPresentTransition.h"
+#import "HXPhotoCustomNavigationBar.h"
 #import "HXPhotoView.h"
 #import "HXPhotoSubViewCell.h"
 #import "HXPhotoPreviewViewController.h"
@@ -91,10 +92,10 @@
         toVC.collectionView.alpha = 0;
     }
 
-    CGFloat width = [UIScreen mainScreen].bounds.size.width;
-    CGFloat height = [UIScreen mainScreen].bounds.size.height;
+    CGFloat width = HX_ScreenWidth;
+    CGFloat height = HX_ScreenHeight;
     
-    toVC.navigationController.navigationBar.userInteractionEnabled = NO;
+    toVC.hx_navigationBar.userInteractionEnabled = NO;
     UIColor *tempColor = toVC.view.backgroundColor;
     toVC.view.backgroundColor = [tempColor colorWithAlphaComponent:0];
     cell.hidden = YES;
@@ -139,7 +140,7 @@
         toVC.collectionView.hidden = NO;
         [tempBgView removeFromSuperview];
         [tempView removeFromSuperview];
-        toVC.navigationController.navigationBar.userInteractionEnabled = YES;
+        toVC.hx_navigationBar.userInteractionEnabled = YES;
         [transitionContext completeTransition:YES];
     }];
 }

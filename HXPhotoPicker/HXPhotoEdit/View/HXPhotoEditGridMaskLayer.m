@@ -7,6 +7,7 @@
 //
 
 #import "HXPhotoEditGridMaskLayer.h"
+#import "HXPhotoDefine.h"
 
 @implementation HXPhotoEditGridMaskLayer
 @synthesize maskColor = _maskColor;
@@ -20,7 +21,7 @@
 }
 
 - (void)customInit {
-    self.contentsScale = [[UIScreen mainScreen] scale];
+    self.contentsScale = HXScreenScale();
 }
 
 - (void)setMaskColor:(CGColorRef)maskColor {

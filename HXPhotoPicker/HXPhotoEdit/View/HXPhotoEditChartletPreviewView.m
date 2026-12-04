@@ -95,7 +95,7 @@
         CGFloat height = width;
         CGFloat imgWidth = self.imageSize.width;
         CGFloat imgHeight = self.imageSize.height;
-        if ([HXPhotoTools keyWindowScene].interfaceOrientation == UIInterfaceOrientationPortrait || [HXPhotoTools keyWindowScene].interfaceOrientation == UIInterfaceOrientationPortraitUpsideDown || HX_UI_IS_IPAD) {
+        if (self.hx_interfaceOrientation == UIInterfaceOrientationPortrait || self.hx_interfaceOrientation == UIInterfaceOrientationPortraitUpsideDown || HX_UI_IS_IPAD) {
             if (imgWidth > imgHeight) {
                 width = HX_ScreenWidth - 40;
             }else if (imgHeight > imgWidth) {
@@ -151,6 +151,10 @@
     self.layer.shadowRadius = 5.f;
     self.layer.shadowOpacity = 0.3f;
     _viewFrame = CGRectZero;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    [self.contentView hx_radiusWithRadius:5 corner:UIRectCornerAllCorners];
 }
 
 - (UIActivityIndicatorView *)loadingView {

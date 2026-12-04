@@ -148,7 +148,7 @@ NSString *const kHXStickerViewData_movingView_superAngel = @"HXStickerViewData_m
         }
         if (!weakSelf.transhViewIsVisible) {
             weakSelf.transhViewIsVisible = YES;
-            [[HXPhotoTools keyWindow] addSubview:weakSelf.transhView];
+            [self.hx_keyWindow addSubview:weakSelf.transhView];
             [weakSelf showTranshView];
         }
     };
@@ -156,19 +156,19 @@ NSString *const kHXStickerViewData_movingView_superAngel = @"HXStickerViewData_m
         if (!weakSelf.transhViewDidRemove) {
             if (!weakSelf.transhViewIsVisible) {
                 weakSelf.transhViewIsVisible = YES;
-                [[HXPhotoTools keyWindow] addSubview:weakSelf.transhView];
+                [self.hx_keyWindow addSubview:weakSelf.transhView];
                 [weakSelf showTranshView];
             }else {
                 if (weakSelf.transhView.hx_y != HX_ScreenHeight - hxBottomMargin - 20 - weakSelf.transhView.hx_h ||
                     weakSelf.transhView.alpha == 0) {
                     [weakSelf showTranshView];
                 }else if (!weakSelf.transhView.superview) {
-                    [[HXPhotoTools keyWindow] addSubview:weakSelf.transhView];
+                    [self.hx_keyWindow addSubview:weakSelf.transhView];
                     [weakSelf showTranshView];
                 }
             }
         }
-        CGPoint point = [pan locationInView:[HXPhotoTools keyWindow]];
+        CGPoint point = [pan locationInView:self.hx_keyWindow];
         if (CGRectContainsPoint(weakSelf.transhView.frame, point) && !weakSelf.transhViewDidRemove) {
             weakSelf.transhView.inArea = YES;
             if (!weakSelf.hasImpactFeedback) {
@@ -176,10 +176,8 @@ NSString *const kHXStickerViewData_movingView_superAngel = @"HXStickerViewData_m
                     weakSelf.selectItemView.alpha = 0.4;
                 }];
                 [weakSelf performSelector:@selector(hideTranshView) withObject:nil afterDelay:1.2f];
-                if (@available(iOS 10.0, *)){
-                    UIImpactFeedbackGenerator *feedBackGenertor = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
-                    [feedBackGenertor impactOccurred];
-                }
+                UIImpactFeedbackGenerator *feedBackGenertor = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
+                [feedBackGenertor impactOccurred];
                 weakSelf.hasImpactFeedback = YES;
             }
         }else {
@@ -263,7 +261,7 @@ NSString *const kHXStickerViewData_movingView_superAngel = @"HXStickerViewData_m
         }
     }
     itemView.isSelected = selected;
-    itemView.center = [self convertPoint:[HXPhotoTools keyWindow].center fromView:(UIView *)[HXPhotoTools keyWindow]];
+    itemView.center = [self convertPoint:self.hx_keyWindow.center fromView:(UIView *)self.hx_keyWindow];
     itemView.firstTouch = selected;
     [self addSubview:itemView];
     [itemView setScale:scale / self.screenScale rotation:radians isInitialize:NO isPinch:NO setMirror:YES];
@@ -276,7 +274,7 @@ NSString *const kHXStickerViewData_movingView_superAngel = @"HXStickerViewData_m
     if (self.addWindowCompletion) {
         self.addWindowCompletion = NO;
         CGFloat arg = itemView.arg - self.currentItemArg;
-        CGRect rect = [[HXPhotoTools keyWindow] convertRect:itemView.frame toView:self];
+        CGRect rect = [self.hx_keyWindow convertRect:itemView.frame toView:self];
         itemView.frame = rect;
         [self addSubview:itemView];
         if (self.mirrorType == HXPhotoClippingViewMirrorType_None) {
@@ -319,9 +317,9 @@ NSString *const kHXStickerViewData_movingView_superAngel = @"HXStickerViewData_m
     CGFloat radians = [self currentAngleRadians];
     self.currentItemDegrees = radians;
     
-    CGRect rect = [self convertRect:itemView.frame toView:[HXPhotoTools keyWindow]];
+    CGRect rect = [self convertRect:itemView.frame toView:self.hx_keyWindow];
     itemView.frame = rect;
-    [[HXPhotoTools keyWindow] addSubview:itemView];
+    [self.hx_keyWindow addSubview:itemView];
     
     if (self.mirrorType == HXPhotoClippingViewMirrorType_None) {
         [itemView setScale:itemView.scale rotation:itemView.arg + radians isInitialize:NO isPinch:NO setMirror:YES];

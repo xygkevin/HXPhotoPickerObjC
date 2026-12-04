@@ -77,32 +77,20 @@
 - (void)requestAuthorization {
     self.initialAuthorization = NO;
     HXWeakSelf
-#ifdef __IPHONE_14_0
-    if (@available(iOS 14, *)) {
-        [HXPhotoCommon photoCommon].photoLibraryDidChange = ^{
-            if (!weakSelf.initialAuthorization) {
-                if (weakSelf.timer) {
-                    [weakSelf.timer invalidate];
-                    weakSelf.timer = nil;
-                }
-                [weakSelf imagePickerDidFinish];
+    [HXPhotoCommon photoCommon].photoLibraryDidChange = ^{
+        if (!weakSelf.initialAuthorization) {
+            if (weakSelf.timer) {
+                [weakSelf.timer invalidate];
+                weakSelf.timer = nil;
             }
-        };
-    }
-#endif
+            [weakSelf imagePickerDidFinish];
+        }
+    };
     PHAuthorizationStatus status = [HXPhotoTools authorizationStatus];
-    if (status == PHAuthorizationStatusAuthorized) {
+    if (status == PHAuthorizationStatusAuthorized || status == PHAuthorizationStatusLimited) {
         [self requestModel];
         return;
     }
-#ifdef __IPHONE_14_0
-    else if (@available(iOS 14, *)) {
-        if (status == PHAuthorizationStatusLimited) {
-            [self requestModel];
-            return;
-        }
-    }
-#endif
     if (status == PHAuthorizationStatusNotDetermined) {
         self.initialAuthorization = YES;
     }
@@ -112,27 +100,14 @@
             if (self.reloadAsset) {
                 self.reloadAsset(self.initialAuthorization);
             }
-        }
-#ifdef __IPHONE_14_0
-        else if (@available(iOS 14, *)) {
-            if (status == PHAuthorizationStatusLimited) {
-                self.didPresentImagePicker = YES;
-            }
-#endif
-        else if (status == PHAuthorizationStatusRestricted ||
-                 status == PHAuthorizationStatusDenied) {
+        }else if (status == PHAuthorizationStatusLimited) {
+            self.didPresentImagePicker = YES;
+        }else if (status == PHAuthorizationStatusRestricted ||
+                  status == PHAuthorizationStatusDenied) {
             if (self.reloadAsset) {
                 self.reloadAsset(weakSelf.initialAuthorization);
             }
         }
-#ifdef __IPHONE_14_0
-        }else if (status == PHAuthorizationStatusRestricted ||
-                  status == PHAuthorizationStatusDenied) {
-             if (self.reloadAsset) {
-                 self.reloadAsset(self.initialAuthorization);
-             }
-         }
-#endif
     }];
 }
 - (void)presentViewController:(UIViewController *)viewControllerToPresent animated:(BOOL)flag completion:(void (^)(void))completion {
@@ -140,9 +115,7 @@
         [super presentViewController:viewControllerToPresent animated:flag completion:completion];
         return;
     }
-#ifdef __IPHONE_14_0
-    if (@available(iOS 14, *)) {
-        if ([viewControllerToPresent isKindOfClass:[UIImagePickerController class]]) {
+    if ([viewControllerToPresent isKindOfClass:[UIImagePickerController class]]) {
             UIImagePickerController *imagePickerController = (UIImagePickerController *)viewControllerToPresent;
             if (imagePickerController.sourceType == UIImagePickerControllerSourceTypePhotoLibrary) {
                 HXWeakSelf
@@ -159,9 +132,7 @@
                     }
                 }];
             }
-        }
     }
-#endif
     [super presentViewController:viewControllerToPresent animated:flag completion:completion];
 }
 - (void)imagePickerDidFinish {
@@ -202,6 +173,7 @@
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    [self setNavigationBarHidden:YES animated:NO];
     if (self.manager.viewWillAppear) {
         self.manager.viewWillAppear(self);
     }
@@ -231,6 +203,7 @@
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [self setNavigationBarHidden:YES animated:NO];
     // Do any additional setup after loading the view.
     if ([HXPhotoCommon photoCommon].clearAssetRequestID) {
         [[PHImageManager defaultManager] cancelImageRequest:[HXPhotoCommon photoCommon].clearAssetRequestID];
@@ -292,17 +265,6 @@
         [self.hx_delegate photoNavigationViewController:self didDoneAllList:allList photos:photoList videos:videoList original:original];
     }
 }
-- (BOOL)shouldAutorotate{
-    if (self.isCamera) {
-        return NO;
-    }
-    if (self.manager.configuration.supportRotation) {
-        return YES;
-    }else {
-        return NO;
-    }
-}
-
 - (UIStatusBarStyle)preferredStatusBarStyle {
     return [self.topViewController preferredStatusBarStyle];
 }
@@ -355,8 +317,8 @@
     UIImageView *imageView = [[UIImageView alloc] initWithImage:image];
     imageView.alpha = 0;
     imageView.userInteractionEnabled = NO;
-    imageView.frame = [UIScreen mainScreen].bounds;
-    [[HXPhotoTools keyWindow] addSubview:imageView];
+    imageView.frame = HXCurrentScreenBounds();
+    [[UIView hx_currentKeyWindow] addSubview:imageView];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [imageView removeFromSuperview];
     });

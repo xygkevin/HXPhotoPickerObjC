@@ -10,6 +10,7 @@
 #import "UIImage+HXExtension.h"
 #import "UIButton+HXExtension.h"
 #import "HXPhotoEditTransition.h"
+#import "UIView+HXExtension.h"
 
 @interface HXPhotoEditViewController ()<HXPhotoEditBottomViewDelegate>
 @property (strong, nonatomic) UIImageView *imageView;
@@ -65,26 +66,19 @@
     }
     [self changeSubviewFrame:NO];
     
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationChanged:) name:UIApplicationDidChangeStatusBarOrientationNotification object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationWillChanged:) name:UIApplicationWillChangeStatusBarOrientationNotification object:nil];
+}
+- (BOOL)prefersStatusBarHidden {
+    return YES;
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    [self.navigationController setNavigationBarHidden:YES];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-    [[UIApplication sharedApplication] setStatusBarHidden:YES withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+    [self setNeedsStatusBarAppearanceUpdate];
 }
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     [self stopTimer];
     [self.model.asset cancelContentEditingInputRequest:self.requestId];
-    [self.navigationController setNavigationBarHidden:NO];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-    [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+    [self setNeedsStatusBarAppearanceUpdate];
 }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
@@ -93,6 +87,13 @@
         [self changeSubviewFrame:NO];
     }
 }
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+    [self deviceOrientationWillChanged:nil];
+    [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+        [self deviceOrientationChanged:nil];
+    }];
+}
 - (void)deviceOrientationChanged:(NSNotification *)notify {
     self.orientationDidChange = YES;
 }
@@ -100,24 +101,21 @@
     [self stopTimer];
 }
 - (void)dealloc {
-    [[NSNotificationCenter defaultCenter] removeObserver:self name:UIApplicationDidChangeStatusBarOrientationNotification object:nil];
-    [[NSNotificationCenter defaultCenter] removeObserver:self name:UIApplicationWillChangeStatusBarOrientationNotification object:nil];
     
     [self.model.asset cancelContentEditingInputRequest:self.requestId];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-    [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+    [self setNeedsStatusBarAppearanceUpdate];
 }
 - (CGRect)getImageFrame {
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.view.hx_interfaceOrientation;
+    UIEdgeInsets safe = self.view.safeAreaInsets;
     CGFloat bottomMargin = hxBottomMargin;
-    CGFloat leftRightMargin = 40;
-    CGFloat imageY = HX_IS_IPhoneX_All ? 60 : 30;
-    if (HX_IS_IPhoneX_All && (orientation == UIInterfaceOrientationLandscapeLeft || orientation == UIInterfaceOrientationLandscapeRight)) {
-        bottomMargin = 21;
-        leftRightMargin = 80;
-        imageY = 20;
+    CGFloat leftRightMargin = MAX(safe.left, 20) + MAX(safe.right, 20);
+    CGFloat imageY = MAX(safe.top + 16, 30);
+    if (orientation == UIInterfaceOrientationLandscapeLeft || orientation == UIInterfaceOrientationLandscapeRight) {
+        imageY = MAX(safe.top, 20);
+        if (safe.left > 0 || safe.right > 0) {
+            leftRightMargin = MAX(safe.left, 20) + MAX(safe.right, 20);
+        }
     }
     CGFloat width = self.view.hx_w - leftRightMargin;
     CGFloat height = self.view.frame.size.height - 100 - imageY - bottomMargin;
@@ -144,11 +142,7 @@
     return CGRectMake((width - w) / 2 + leftRightMargin / 2, imageY + (height - h) / 2, w, h);
 }
 - (void)changeSubviewFrame:(BOOL)animated {
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
     CGFloat bottomMargin = hxBottomMargin;
-    if (HX_IS_IPhoneX_All && (orientation == UIInterfaceOrientationLandscapeLeft || orientation == UIInterfaceOrientationLandscapeRight)) {
-        bottomMargin = 21;
-    }
     CGRect imageFrame = [self getImageFrame];
     if (animated) {
         self.gridLayer.frame = CGRectMake(0, 0, imageFrame.size.width, imageFrame.size.height);
@@ -385,10 +379,9 @@
     CGPoint origin = CGPointMake(-rct.origin.x, -rct.origin.y);
     UIImage *img = nil;
     
-    UIGraphicsBeginImageContextWithOptions(rct.size, NO, self.imageView.image.scale);
-    [self.imageView.image drawAtPoint:origin];
-    img = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
+    img = HXGraphicsImage(rct.size, self.imageView.image.scale, NO, ^(CGContextRef context) {
+        [self.imageView.image drawAtPoint:origin];
+    });
     
     return img;
 }
@@ -905,25 +898,18 @@
 @end
 
 @implementation HXPhotoEditBottomView
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            
-            UIColor *color = [HXPhotoCommon photoCommon].isDark ? [UIColor whiteColor] : self.manager.configuration.themeColor;
-            if ([color isEqual:[UIColor blackColor]]) {
-                color = [UIColor whiteColor];
-            }
-            [self.clipBtn setTitleColor:color forState:UIControlStateNormal];
-            [self.clipBtn setTitleColor:[color colorWithAlphaComponent:0.5] forState:UIControlStateDisabled];
-        }
+- (void)hx_updateColorAppearance {
+    UIColor *color = [HXPhotoCommon photoCommon].isDark ? [UIColor whiteColor] : self.manager.configuration.themeColor;
+    if ([color isEqual:[UIColor blackColor]]) {
+        color = [UIColor whiteColor];
     }
-#endif
+    [self.clipBtn setTitleColor:color forState:UIControlStateNormal];
+    [self.clipBtn setTitleColor:[color colorWithAlphaComponent:0.5] forState:UIControlStateDisabled];
 }
 - (instancetype)initWithManager:(HXPhotoManager *)manager {
     self = [super init];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         self.manager = manager;
         [self setupUI];
     }
@@ -1045,32 +1031,38 @@
     }
     return _selectRatioBtn;
 }
+- (UIButton *)hx_editActionButtonWithTitle:(NSString *)title imageName:(NSString *)imageName action:(SEL)action enabled:(BOOL)enabled {
+    UIButtonConfiguration *configuration = [UIButtonConfiguration plainButtonConfiguration];
+    configuration.title = title;
+    configuration.image = [UIImage hx_imageNamed:imageName];
+    configuration.imagePadding = 5;
+    configuration.baseForegroundColor = [UIColor whiteColor];
+    configuration.background.backgroundColor = [UIColor clearColor];
+    configuration.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
+        NSMutableDictionary *attributes = [incoming mutableCopy];
+        attributes[NSFontAttributeName] = [UIFont systemFontOfSize:16];
+        return attributes;
+    };
+    UIButton *button = [UIButton buttonWithConfiguration:configuration primaryAction:nil];
+    button.configurationUpdateHandler = ^(UIButton *updatedButton) {
+        UIButtonConfiguration *updated = updatedButton.configuration;
+        updated.baseForegroundColor = updatedButton.enabled ? [UIColor whiteColor] : [[UIColor whiteColor] colorWithAlphaComponent:0.5];
+        updatedButton.configuration = updated;
+    };
+    button.enabled = enabled;
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    button.hx_size = CGSizeMake(100, 60);
+    return button;
+}
 - (UIButton *)restoreBtn {
     if (!_restoreBtn) {
-        _restoreBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        [_restoreBtn setImage:[UIImage hx_imageNamed:@"hx_paizhao_bianji_huanyuan"] forState:UIControlStateNormal];
-        [_restoreBtn setTitle:[NSBundle hx_localizedStringForKey:@"还原"] forState:UIControlStateNormal];
-        [_restoreBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        [_restoreBtn setTitleColor:[[UIColor whiteColor] colorWithAlphaComponent:0.5] forState:UIControlStateDisabled];
-        _restoreBtn.enabled = NO;
-        _restoreBtn.titleLabel.font = [UIFont systemFontOfSize:16];
-        _restoreBtn.titleEdgeInsets = UIEdgeInsetsMake(0, 5, 0, 0);
-        [_restoreBtn addTarget:self action:@selector(didRestoreBtnClick) forControlEvents:UIControlEventTouchUpInside];
-        _restoreBtn.hx_size = CGSizeMake(100, 60);
+        _restoreBtn = [self hx_editActionButtonWithTitle:[NSBundle hx_localizedStringForKey:@"还原"] imageName:@"hx_paizhao_bianji_huanyuan" action:@selector(didRestoreBtnClick) enabled:NO];
     }
     return _restoreBtn;
 }
 - (UIButton *)rotateBtn {
     if (!_rotateBtn) {
-        _rotateBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        _rotateBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        [_rotateBtn setImage:[UIImage hx_imageNamed:@"hx_paizhao_bianji_xuanzhuan"] forState:UIControlStateNormal];
-        [_rotateBtn setTitle:[NSBundle hx_localizedStringForKey:@"旋转"] forState:UIControlStateNormal];
-        [_rotateBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        _rotateBtn.titleLabel.font = [UIFont systemFontOfSize:16];
-        _rotateBtn.titleEdgeInsets = UIEdgeInsetsMake(0, 5, 0, 0);
-        [_rotateBtn addTarget:self action:@selector(didRotateBtnClick) forControlEvents:UIControlEventTouchUpInside];
-        _rotateBtn.hx_size = CGSizeMake(100, 60);
+        _rotateBtn = [self hx_editActionButtonWithTitle:[NSBundle hx_localizedStringForKey:@"旋转"] imageName:@"hx_paizhao_bianji_xuanzhuan" action:@selector(didRotateBtnClick) enabled:YES];
     }
     return _rotateBtn;
 }

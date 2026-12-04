@@ -80,3 +80,38 @@
 - (void)cancelZoom;
 
 @end
+
+NS_INLINE void HXApplyCaptureVideoOrientation(AVCaptureConnection *connection, AVCaptureVideoOrientation orientation) {
+    if (!connection) {
+        return;
+    }
+    CGFloat angle = 90;
+    switch (orientation) {
+        case AVCaptureVideoOrientationPortrait:
+            angle = 90;
+            break;
+        case AVCaptureVideoOrientationPortraitUpsideDown:
+            angle = 270;
+            break;
+        case AVCaptureVideoOrientationLandscapeRight:
+            angle = 0;
+            break;
+        case AVCaptureVideoOrientationLandscapeLeft:
+            angle = 180;
+            break;
+        default:
+            return;
+    }
+    if (@available(iOS 17.0, *)) {
+        if ([connection isVideoRotationAngleSupported:angle]) {
+            connection.videoRotationAngle = angle;
+        }
+    } else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        if (connection.isVideoOrientationSupported) {
+            connection.videoOrientation = orientation;
+        }
+#pragma clang diagnostic pop
+    }
+}

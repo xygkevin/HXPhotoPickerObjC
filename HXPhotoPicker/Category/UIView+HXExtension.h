@@ -50,7 +50,16 @@
 - (void)hx_radiusWithRadius:(CGFloat)radius corner:(UIRectCorner)corner;
 - (UIImage *)hx_captureImageAtFrame:(CGRect)rect;
 - (UIColor *)hx_colorOfPoint:(CGPoint)point;
+- (UIInterfaceOrientation)hx_interfaceOrientation;
+- (UIWindow *)hx_keyWindow;
++ (UIWindow *)hx_currentKeyWindow;
++ (UIInterfaceOrientation)hx_currentInterfaceOrientation;
++ (BOOL)hx_statusBarIsHidden;
+
 @end
+
+/// 界面风格变化时调用无参实例方法。iOS 17 及以上注册 UITraitUserInterfaceStyle，更低系统沿用外观变化回调。
+FOUNDATION_EXPORT void HXRegisterColorAppearanceChanges(id object, SEL action);
 
 
 @interface HXHUD : UIView

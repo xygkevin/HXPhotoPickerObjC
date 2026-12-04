@@ -23,11 +23,6 @@
 
 @implementation HXPhoto3DTouchViewController
 
-- (NSArray<id<UIPreviewActionItem>> *)previewActionItems {
-    NSArray *items = @[];
-    if (self.previewActionItemsBlock) items = self.previewActionItemsBlock();
-    return items;
-}
 - (void)viewDidLoad {
     [super viewDidLoad];
 #if HasSDWebImage
@@ -106,7 +101,8 @@
     if (_player) {
         [[NSNotificationCenter defaultCenter] removeObserver:self name:AVPlayerItemDidPlayToEndTimeNotification object:self.player.currentItem];
         [self.player pause];
-        [self.player seekToTime:kCMTimeZero];
+        [self.player seekToTime:kCMTimeZero completionHandler:^(BOOL finished) {
+        }];
         self.player = nil;
     }
     if (_playerLayer) {
@@ -323,7 +319,9 @@
 }
 - (void)pausePlayerAndShowNaviBar {
     [self.player.currentItem seekToTime:CMTimeMake(0, 1) completionHandler:^(BOOL finished) {
-        [self.player play];
+        if (finished) {
+            [self.player play];
+        }
     }];
 }
 - (void)playVideo {

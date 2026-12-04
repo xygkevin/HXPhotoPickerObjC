@@ -12,66 +12,45 @@
 #import "HXPhotoPicker.h"
 #import "HXPhotoSubViewCell.h"
 #define HasMasonry (__has_include(<Masonry/Masonry.h>) || __has_include("Masonry.h"))
-@interface Demo9ViewController ()<UITableViewDelegate,UITableViewDataSource, UIViewControllerPreviewingDelegate>
+@interface Demo9ViewController ()<UITableViewDelegate,UITableViewDataSource, UIContextMenuInteractionDelegate>
 @property (strong, nonatomic) UITableView *tableView;
 @property (strong, nonatomic) NSMutableArray *dataArray;
-@property (weak, nonatomic) id<UIViewControllerPreviewing> previewingContext;
+@property (strong, nonatomic) UIContextMenuInteraction *previewInteraction;
 @end
 
 @implementation Demo9ViewController
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [self preferredStatusBarUpdateAnimation];
-        [self changeStatus];
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self preferredStatusBarUpdateAnimation];
+    [self changeStatus];
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            return UIStatusBarStyleLightContent;
-        }
+    if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+        return UIStatusBarStyleLightContent;
     }
-#endif
     return UIStatusBarStyleDefault;
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self changeStatus];
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
+
 - (void)changeStatus {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-            return;
-        }
-    }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDefault animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
+
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
 //    self.navigationController.navigationBar.translucent = YES;
 // Fallback on earlier versions
     self.view.backgroundColor = [UIColor whiteColor];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return UIColor.blackColor;
-            }
-            return UIColor.whiteColor;
-        }];
-    }
-#endif
+    self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return UIColor.blackColor;
+        }
+        return UIColor.whiteColor;
+    }];
 
 #if (!HasSDWebImage && !HasYYKitOrWebImage && !HasMasonry)
     hx_showAlert(self, @"pod导入SDWebImage或YYWebImage，以及Masonry后再查看此demo", nil, @"确定", nil, nil, nil);
@@ -103,15 +82,7 @@
     }
     // Do any additional setup after loading the view.
     self.tableView = [[UITableView alloc] initWithFrame:CGRectMake(0, hxNavigationBarHeight, self.view.hx_w, self.view.hx_h - hxNavigationBarHeight) style:UITableViewStyleGrouped];
-#ifdef __IPHONE_11_0
-    if (@available(iOS 11.0, *)) {
-        self.tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-#else
-        if ((NO)) {
-#endif
-        } else {
-            self.automaticallyAdjustsScrollViewInsets = NO;
-        }
+    self.tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     self.tableView.alwaysBounceVertical = YES;
     self.tableView.estimatedRowHeight = 0;
     self.tableView.estimatedSectionHeaderHeight = 0;
@@ -122,13 +93,8 @@
     [self.tableView registerClass:[Demo9ViewCell class] forCellReuseIdentifier:@"CellId"];
     [self.view addSubview:self.tableView];
     
-    if ([self respondsToSelector:@selector(traitCollection)]) {
-        if ([self.traitCollection respondsToSelector:@selector(forceTouchCapability)]) {
-            if (self.traitCollection.forceTouchCapability == UIForceTouchCapabilityAvailable) {
-                self.previewingContext = [self registerForPreviewingWithDelegate:self sourceView:self.tableView];
-            }
-        }
-    }
+    self.previewInteraction = [[UIContextMenuInteraction alloc] initWithDelegate:self];
+    [self.tableView addInteraction:self.previewInteraction];
 }
 #pragma mark - < UITableViewDataSource >
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
@@ -162,62 +128,80 @@
     return 10;
 }
     
-- (UIViewController *)previewingContext:(id<UIViewControllerPreviewing>)previewingContext viewControllerForLocation:(CGPoint)location {
+- (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configurationForMenuAtLocation:(CGPoint)location {
     NSIndexPath *indexPath = [self.tableView indexPathForRowAtPoint:location];
     if (!indexPath) {
         return nil;
     }
     Demo9ViewCell *cell = (Demo9ViewCell *)[self.tableView cellForRowAtIndexPath:indexPath];
-    
     HXPhotoSubViewCell *view = [cell.photoView previewingContextViewWithPoint:[self.tableView convertPoint:location toView:cell]];
     if (!view) {
         return nil;
     }
-    CGRect frame = [cell convertRect:view.frame fromView:cell.photoView];
-    frame = [self.tableView convertRect:frame fromView:cell];
-    previewingContext.sourceRect = CGRectMake(frame.origin.x, frame.origin.y, frame.size.width, frame.size.width);
-    
     HXPhotoModel *model = view.model;
-    HXPhoto3DTouchViewController *vc = [[HXPhoto3DTouchViewController alloc] init];
-    vc.model = model;
-    vc.indexPath = indexPath;
-    vc.image = view.imageView.image;
-    vc.preferredContentSize = model.previewViewSize;
+    HXPhoto3DTouchViewController *previewController = [[HXPhoto3DTouchViewController alloc] init];
+    previewController.model = model;
+    previewController.indexPath = indexPath;
+    previewController.image = view.imageView.image;
+    previewController.preferredContentSize = model.previewViewSize;
     HXWeakSelf
-    vc.downloadImageComplete = ^(HXPhoto3DTouchViewController *vc, HXPhotoModel *model) {
-        if (!model.loadOriginalImage) {
+    previewController.downloadImageComplete = ^(HXPhoto3DTouchViewController *vc, HXPhotoModel *downloadedModel) {
+        if (!downloadedModel.loadOriginalImage) {
             Demo9ViewCell *myCell = (Demo9ViewCell *)[weakSelf.tableView cellForRowAtIndexPath:vc.indexPath];
-            NSIndexPath *myIndexPath = [myCell.photoView currentModelIndexPath:model];
+            NSIndexPath *myIndexPath = [myCell.photoView currentModelIndexPath:downloadedModel];
             HXPhotoSubViewCell *subCell = (HXPhotoSubViewCell *)[myCell.photoView.collectionView cellForItemAtIndexPath:myIndexPath];
             [subCell resetNetworkImage];
         }
     };
-    vc.previewActionItemsBlock = ^NSArray<id<UIPreviewActionItem>> *{
-        UIPreviewAction *action1 = [UIPreviewAction actionWithTitle:@"赞" style:UIPreviewActionStyleDefault handler:^(UIPreviewAction * _Nonnull action, UIViewController * _Nonnull previewViewController) {
+    previewController.contextMenuProvider = ^UIMenu *{
+        UIAction *likeAction = [UIAction actionWithTitle:@"赞" image:nil identifier:nil handler:^(__kindof UIAction *action) {
             [weakSelf.view hx_showImageHUDText:@"点赞成功!"];
-            NSSLog(@"赞!!!");
         }];
-        UIPreviewAction *action2 = [UIPreviewAction actionWithTitle:@"评论" style:UIPreviewActionStyleDefault handler:^(UIPreviewAction * _Nonnull action, UIViewController * _Nonnull previewViewController) {
+        UIAction *commentAction = [UIAction actionWithTitle:@"评论" image:nil identifier:nil handler:^(__kindof UIAction *action) {
             [weakSelf.view hx_showImageHUDText:@"评论成功!"];
-            NSSLog(@"评论!!!");
         }];
-        UIPreviewAction *action3 = [UIPreviewAction actionWithTitle:@"收藏" style:UIPreviewActionStyleDefault handler:^(UIPreviewAction * _Nonnull action, UIViewController * _Nonnull previewViewController) {
+        UIAction *favoriteAction = [UIAction actionWithTitle:@"收藏" image:nil identifier:nil handler:^(__kindof UIAction *action) {
             [weakSelf.view hx_showImageHUDText:@"收藏成功!"];
-            NSSLog(@"收藏!!!");
         }];
-        return @[action1, action2, action3];
+        return [UIMenu menuWithTitle:@"" children:@[likeAction, commentAction, favoriteAction]];
     };
-    return vc;
+    return [UIContextMenuConfiguration configurationWithIdentifier:indexPath previewProvider:^UIViewController *{
+        return previewController;
+    } actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggestedActions) {
+        return previewController.contextMenuProvider ? previewController.contextMenuProvider() : nil;
+    }];
 }
-- (void)previewingContext:(id<UIViewControllerPreviewing>)previewingContext commitViewController:(UIViewController *)viewControllerToCommit {
-    HXPhoto3DTouchViewController *vc = (HXPhoto3DTouchViewController *)viewControllerToCommit;
-    Demo9ViewCell *cell = (Demo9ViewCell *)[self.tableView cellForRowAtIndexPath:vc.indexPath];
-    [cell.photoView jumpPreviewViewControllerWithModel:vc.model];
+- (UITargetedPreview *)hx_contextMenuPreviewForIdentifier:(id)identifier {
+    if (![identifier isKindOfClass:[NSIndexPath class]]) {
+        return nil;
+    }
+    UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:(NSIndexPath *)identifier];
+    if (!cell) {
+        return nil;
+    }
+    return [[UITargetedPreview alloc] initWithView:cell];
+}
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configuration:(UIContextMenuConfiguration *)configuration highlightPreviewForItemWithIdentifier:(id<NSCopying>)identifier {
+    return [self hx_contextMenuPreviewForIdentifier:(id)identifier];
+}
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)interaction previewForHighlightingMenuWithConfiguration:(UIContextMenuConfiguration *)configuration {
+    return [self hx_contextMenuPreviewForIdentifier:(id)configuration.identifier];
+}
+#pragma clang diagnostic pop
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionCommitAnimating>)animator {
+    HXPhoto3DTouchViewController *previewController = (HXPhoto3DTouchViewController *)animator.previewViewController;
+    [animator addCompletion:^{
+        Demo9ViewCell *cell = (Demo9ViewCell *)[self.tableView cellForRowAtIndexPath:previewController.indexPath];
+        [cell.photoView jumpPreviewViewControllerWithModel:previewController.model];
+    }];
 }
     
 - (void)dealloc {
-    if (self.previewingContext) {
-        [self unregisterForPreviewingWithContext:self.previewingContext];
+    if (self.previewInteraction) {
+        [self.tableView removeInteraction:self.previewInteraction];
     }
     NSSLog(@"dealloc");
 }

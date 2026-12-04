@@ -7,6 +7,7 @@
 //
 
 #import "HXPhotoEditTransition.h"
+#import "HXPhotoCustomNavigationBar.h"
 #import "HXPhotoViewController.h"
 #import "HXPhotoPreviewViewController.h"
 #import "HXPhotoEditViewController.h"
@@ -87,7 +88,7 @@
             tempView.frame = [cell.imageView convertRect:cell.imageView.bounds toView: containerView];
         }
         fromCell = cell;
-        [fromVC.navigationController setNavigationBarHidden:YES];
+        fromVC.hx_navigationBar.alpha = 0;
     }else if ([fromVC isKindOfClass:[HXPhotoPreviewViewController class]]) {
         HXPhotoPreviewViewCell *cell = [(HXPhotoPreviewViewController *)fromVC currentPreviewCell:self.model];
         [cell cancelRequest];
@@ -98,7 +99,6 @@
         fromCell = cell;
         if ([(HXPhotoPreviewViewController *)fromVC bottomView].alpha != 0) {
             [(HXPhotoPreviewViewController *)fromVC setSubviewAlphaAnimate:YES duration:0.15f];
-            [fromVC.navigationController setNavigationBarHidden:YES];
         }
     }else if ([fromVC isKindOfClass:[HXCustomCameraViewController class]]) {
         tempView.image = [(HXCustomCameraViewController *)fromVC jumpImage];
@@ -168,7 +168,7 @@
         toVC.view.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:1];
         if ([fromVC isKindOfClass:[HXPhotoViewController class]]) {
             [(HXPhotoViewController *)fromVC bottomView].alpha = 1;
-            [fromVC.navigationController setNavigationBarHidden:NO];
+            fromVC.hx_navigationBar.alpha = 1;
         }else if ([fromVC isKindOfClass:[HXPhotoPreviewViewController class]]) {
             
         }else if ([fromVC isKindOfClass:[HXCustomCameraViewController class]] &&
@@ -231,10 +231,7 @@
         toCell = cell;
         [containerView addSubview:tempView];
         fromVC.view.backgroundColor =  [[UIColor blackColor] colorWithAlphaComponent:1];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-        [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+        [toVC setNeedsStatusBarAppearanceUpdate];
     }else if ([toVC isKindOfClass:[HXPhotoPreviewViewController class]]) {
         HXPhotoPreviewViewCell *cell = [(HXPhotoPreviewViewController *)toVC currentPreviewCell:self.model];
         if (![(HXPhotoEditViewController *)fromVC isCancel]) {
@@ -247,26 +244,11 @@
         [toVC.view insertSubview:tempBgView atIndex:1];
         if ([(HXPhotoPreviewViewController *)toVC bottomView].alpha == 0) {
             [(HXPhotoPreviewViewController *)toVC setSubviewAlphaAnimate:YES duration:0.15f];
-            toVC.navigationController.navigationBar.alpha = 0;
-            [toVC.navigationController.navigationBar.layer removeAllAnimations];
-            if (toVC.navigationController.navigationBar.subviews.count > 2) {
-                UIView *navBarView = toVC.navigationController.navigationBar.subviews[2];
-                for (UIView *navBarViewSubView in navBarView.subviews) {
-                    [navBarViewSubView.layer removeAllAnimations];
-                    for (UIView *subView in navBarViewSubView.subviews) {
-                        [subView.layer removeAllAnimations];
-                        for (UIView *ssubView in subView.subviews) {
-                            [ssubView.layer removeAllAnimations];
-                        }
-                    }
-                }
-            }
+            toVC.hx_navigationBar.alpha = 0;
+            [toVC.hx_navigationBar.layer removeAllAnimations];
         }
         fromVC.view.backgroundColor =  [[UIColor blackColor] colorWithAlphaComponent:0];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-        [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+        [(HXPhotoPreviewViewController *)toVC changeStatusBarWithHidden:NO];
     }else if ([toVC isKindOfClass:[HXCustomCameraViewController class]] &&
               [fromVC isKindOfClass:[HXVideoEditViewController class]]) {
         toFrame = [(HXCustomCameraViewController *)toVC jumpRect];
@@ -312,7 +294,7 @@
         }
         fromVC.view.alpha = 0;
         tempBgView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0];
-        toVC.navigationController.navigationBar.alpha = 1;
+        toVC.hx_navigationBar.alpha = 1;
     } completion:^(BOOL finished) {
         if ([toCell isKindOfClass:[HXPhotoViewCell class]]) {
             [(HXPhotoViewCell *)toCell bottomViewPrepareAnimation];

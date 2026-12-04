@@ -7,6 +7,7 @@
 //
 
 #import "HXPhotoEditGridLayer.h"
+#import "HXPhotoDefine.h"
 
 NSString *const hxGridLayerAnimtionKey = @"hxGridLayerAnimtionKey";
 
@@ -39,7 +40,7 @@ NSString *const hxGridLayerAnimtionKey = @"hxGridLayerAnimtionKey";
         self.bottomLeftCornerLayer = bottomLeftCornerLayer;
         self.bottomRightCornerLayer = bottomRightCornerLayer;
         self.middleLineLayer = middleLineLayer;
-        self.contentsScale = [[UIScreen mainScreen] scale];
+        self.contentsScale = HXScreenScale();
         _bgColor = [UIColor clearColor];
         _gridColor = [UIColor blackColor];
         self.shadowColor = [[UIColor blackColor] colorWithAlphaComponent:0.6].CGColor;
@@ -51,7 +52,7 @@ NSString *const hxGridLayerAnimtionKey = @"hxGridLayerAnimtionKey";
 }
 - (CAShapeLayer *)creatLayer:(BOOL)shadow {
     CAShapeLayer *layer = [CAShapeLayer layer];
-    layer.contentsScale = [[UIScreen mainScreen] scale];
+    layer.contentsScale = HXScreenScale();
     if (shadow) {
         layer.shadowColor = [[UIColor blackColor] colorWithAlphaComponent:0.4].CGColor;
         layer.shadowRadius = 1.f;

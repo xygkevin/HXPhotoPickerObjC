@@ -9,6 +9,7 @@
 #import "Demo2ViewController.h" 
 #import "HXPhotoPicker.h"
 #import "SettingViewController.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static const CGFloat kPhotoViewMargin = 12.0;
 
@@ -27,23 +28,14 @@ static const CGFloat kPhotoViewMargin = 12.0;
 @end
 
 @implementation Demo2ViewController
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [self preferredStatusBarUpdateAnimation];
-        [self changeStatus];
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self preferredStatusBarUpdateAnimation];
+    [self changeStatus];
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            return UIStatusBarStyleLightContent;
-        }
+    if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+        return UIStatusBarStyleLightContent;
     }
-#endif
     return UIStatusBarStyleDefault;
 }
 - (void)viewDidAppear:(BOOL)animated {
@@ -54,20 +46,11 @@ static const CGFloat kPhotoViewMargin = 12.0;
     [super viewWillAppear:animated];
     [self changeStatus];
 }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
+
 - (void)changeStatus {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-            return;
-        }
-    }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDefault animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
+
 - (UIButton *)bottomView {
     if (!_bottomView) {
         _bottomView = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -134,8 +117,8 @@ static const CGFloat kPhotoViewMargin = 12.0;
             UIImagePickerController *imagePickerController = [[UIImagePickerController alloc] init];
             imagePickerController.delegate = (id)weakSelf;
             imagePickerController.allowsEditing = NO;
-            NSString *requiredMediaTypeImage = ( NSString *)kUTTypeImage;
-            NSString *requiredMediaTypeMovie = ( NSString *)kUTTypeMovie;
+            NSString *requiredMediaTypeImage = ( NSString *)UTTypeImage.identifier;
+            NSString *requiredMediaTypeMovie = ( NSString *)UTTypeMovie.identifier;
             NSArray *arrMediaTypes;
             if (cameraType == HXPhotoConfigurationCameraTypePhoto) {
                 arrMediaTypes=[NSArray arrayWithObjects:requiredMediaTypeImage,nil];
@@ -162,7 +145,7 @@ static const CGFloat kPhotoViewMargin = 12.0;
     
     NSString *mediaType = [info objectForKey:UIImagePickerControllerMediaType];
     HXWeakSelf
-    if ([mediaType isEqualToString:(NSString *)kUTTypeImage]) {
+    if ([mediaType isEqualToString:(NSString *)UTTypeImage.identifier]) {
         UIImage *image = [info objectForKey:UIImagePickerControllerOriginalImage];
         if (self.manager.configuration.saveSystemAblum) {
             [HXPhotoTools savePhotoToCustomAlbumWithName:self.manager.configuration.customAlbumName photo:image location:nil complete:^(HXPhotoModel *model, BOOL success) {
@@ -180,7 +163,7 @@ static const CGFloat kPhotoViewMargin = 12.0;
                 self.manager.configuration.useCameraComplete(model);
             }
         }
-    }else  if ([mediaType isEqualToString:(NSString *)kUTTypeMovie]) {
+    }else  if ([mediaType isEqualToString:(NSString *)UTTypeMovie.identifier]) {
         NSURL *url = info[UIImagePickerControllerMediaURL];
         
         if (self.manager.configuration.saveSystemAblum) {
@@ -206,19 +189,16 @@ static const CGFloat kPhotoViewMargin = 12.0;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
     // Do any additional setup after loading the view from its nib.
     // Fallback on earlier versions
     self.view.backgroundColor = [UIColor whiteColor];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return [UIColor hx_colorWithHexStr:@"#191918"];
-            }
-            return UIColor.whiteColor;
-        }];
-    }
-#endif
+    self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return [UIColor hx_colorWithHexStr:@"#191918"];
+        }
+        return UIColor.whiteColor;
+    }];
     
     UIScrollView *scrollView = [[UIScrollView alloc] initWithFrame:self.view.bounds];
     scrollView.alwaysBounceVertical = YES;

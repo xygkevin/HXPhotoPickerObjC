@@ -17,7 +17,18 @@
 #import "HXPhotoEditConfiguration.h"
 #import "NSBundle+HXPhotoPicker.h"
 
-#define HXclViewHeight HX_UI_IS_IPAD ? 500 : (([HXPhotoTools keyWindowScene].interfaceOrientation == UIInterfaceOrientationPortrait || [HXPhotoTools keyWindowScene].interfaceOrientation == UIInterfaceOrientationPortraitUpsideDown) ? (HX_IS_IPhoneX_All ? 400 : 350) : 200)
+static inline CGFloat HXChartletListHeight(void) {
+    if (HX_UI_IS_IPAD) {
+        return 500;
+    }
+    UIInterfaceOrientation orientation = [UIView hx_currentInterfaceOrientation];
+    if (orientation != UIInterfaceOrientationPortrait && orientation != UIInterfaceOrientationPortraitUpsideDown) {
+        return 200;
+    }
+    CGFloat screenHeight = MAX(HX_ScreenWidth, HX_ScreenHeight);
+    return MIN(420, MAX(350, screenHeight * 0.48));
+}
+#define HXclViewHeight HXChartletListHeight()
 
 
 @interface HXPhotoEditChartletListView ()<UICollectionViewDataSource, UICollectionViewDelegate>
@@ -36,6 +47,7 @@
 @property (weak, nonatomic) IBOutlet UIVisualEffectView *titleView;
 @property (strong, nonatomic) NSIndexPath *currentSelectTitleIndexPath;
 @property (assign, nonatomic) CGFloat contentViewBottom;
+@property (assign, nonatomic) BOOL orientationDismissEnabled;
 @property (weak, nonatomic) IBOutlet NSLayoutConstraint *arrowRightConstraint;
 @property (weak, nonatomic) IBOutlet UIActivityIndicatorView *loadingView;
 @property (strong, nonatomic) HXPhotoEditConfiguration *configuration;
@@ -49,8 +61,8 @@
     HXPhotoEditChartletListView *view = [HXPhotoEditChartletListView initView];
     view.selectImageCompletion = completion;
     view.configuration = configuration;
-    view.frame = [UIScreen mainScreen].bounds;
-    [[HXPhotoTools keyWindow] addSubview:view];
+    view.frame = HXCurrentScreenBounds();
+    [[UIView hx_currentKeyWindow] addSubview:view];
     [view show];
 }
 
@@ -59,8 +71,8 @@
     HXPhotoEditChartletListView *view = [HXPhotoEditChartletListView initView];
     view.selectImageCompletion = completion;
     view.models = models;
-    view.frame = [UIScreen mainScreen].bounds;
-    [[HXPhotoTools keyWindow] addSubview:view];
+    view.frame = HXCurrentScreenBounds();
+    [[UIView hx_currentKeyWindow] addSubview:view];
     [view show];
 }
 
@@ -69,16 +81,14 @@
 }
 
 - (void)dealloc {
-    [[NSNotificationCenter defaultCenter] removeObserver:self name:UIApplicationWillChangeStatusBarOrientationNotification object:nil];
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:UIDeviceOrientationDidChangeNotification object:nil];
 }
 
 - (void)awakeFromNib {
     [super awakeFromNib];
     self.loadingView.hidesWhenStopped = YES;
-    if (@available(iOS 11.0, *)){
-        [self.collectionView setContentInsetAdjustmentBehavior:UIScrollViewContentInsetAdjustmentNever];
-        [self.titleCollectionView setContentInsetAdjustmentBehavior:UIScrollViewContentInsetAdjustmentNever];
-    }
+    self.collectionView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    self.titleCollectionView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     [self.arrowBtn setImage:[UIImage hx_imageContentsOfFile:@"hx_photo_edit_pull_down"] forState:UIControlStateNormal];
     self.contentViewBottomConstraint.constant = -(HXclViewHeight + hxBottomMargin);
     self.collectionViewHeightConstraint.constant = HXclViewHeight + hxBottomMargin;
@@ -88,7 +98,7 @@
     self.contentView.layer.masksToBounds = YES;
     [self.contentView hx_radiusWithRadius:8 corner:UIRectCornerTopLeft | UIRectCornerTopRight];
     
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.hx_interfaceOrientation;
     if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft) {
         self.arrowRightConstraint.constant = hxTopMargin;
         self.titleFlowLayout.sectionInset = UIEdgeInsetsMake(12.5, 20 + hxTopMargin, 12.5, 20);
@@ -122,7 +132,21 @@
     [self.titleView addGestureRecognizer:panPgr];
     self.contentViewBottom = 0;
     
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationWillChanged) name:UIApplicationWillChangeStatusBarOrientationNotification object:nil];
+    self.orientationDismissEnabled = NO;
+    [[UIDevice currentDevice] beginGeneratingDeviceOrientationNotifications];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(hx_deviceOrientationChanged:) name:UIDeviceOrientationDidChangeNotification object:nil];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self.orientationDismissEnabled = YES;
+    });
+}
+- (void)hx_deviceOrientationChanged:(NSNotification *)notification {
+    if (!self.orientationDismissEnabled) {
+        return;
+    }
+    if (!UIDeviceOrientationIsValidInterfaceOrientation(UIDevice.currentDevice.orientation)) {
+        return;
+    }
+    [self deviceOrientationWillChanged];
 }
 - (void)deviceOrientationWillChanged {
     [self removeFromSuperview];
@@ -448,6 +472,7 @@
 - (UIActivityIndicatorView *)loadingView {
     if (!_loadingView) {
         _loadingView = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+        _loadingView.color = [UIColor whiteColor];
         _loadingView.hidesWhenStopped = YES;
     }
     return _loadingView;

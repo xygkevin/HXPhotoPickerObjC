@@ -24,7 +24,6 @@
 @property (weak, nonatomic) IBOutlet UIView *bottomView;
 @property (assign, nonatomic) BOOL needDeleteItem;
 @property (strong, nonatomic) HXPhotoCustomNavigationBar *customNavBar;
-@property (strong, nonatomic) UINavigationItem *navItem;
 @property (strong, nonatomic) UIButton *publishBtn;
 // 没有完全显示之前不加动画
 @property (assign, nonatomic) BOOL didAppear;
@@ -35,50 +34,32 @@
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     [self.view endEditing:YES];
 }
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [self preferredStatusBarUpdateAnimation];
-        [self changeStatus];
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self preferredStatusBarUpdateAnimation];
+    [self changeStatus];
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
-    return UIStatusBarStyleDefault;
-}
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-- (void)changeStatus {
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if (UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleLightContent animated:YES];
-            return;
-        }
-        [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDarkContent animated:YES];
-        return;
+    if (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+        return UIStatusBarStyleLightContent;
     }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDefault animated:YES];
+    return UIStatusBarStyleDarkContent;
+}
+
+- (void)changeStatus {
+    [self setNeedsStatusBarAppearanceUpdate];
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDarkContent animated:YES];
-        return;
-    }
-#endif
-    [[UIApplication sharedApplication] setStatusBarStyle:UIStatusBarStyleDefault animated:YES];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
-#pragma clang diagnostic pop
+
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     self.didAppear = YES;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
+    HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
     // Do any additional setup after loading the view from its nib.
     self.navbarHeightConstraint.constant = hxNavigationBarHeight;
     self.didAppear = NO;
@@ -86,28 +67,24 @@
     self.textView.tintColor = [UIColor hx_colorWithHexStr:@"#07C160"];
 
     self.view.backgroundColor = [UIColor whiteColor];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return [UIColor hx_colorWithHexStr:@"#191918"];
-            }
-            return UIColor.whiteColor;
-        }];
-        self.photoView.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return [UIColor hx_colorWithHexStr:@"#191918"];
-            }
-            return UIColor.whiteColor;
-        }];
-        self.textView.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                return [UIColor hx_colorWithHexStr:@"#191918"];
-            }
-            return UIColor.whiteColor;
-        }];
-    }
-#endif
+    self.view.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return [UIColor hx_colorWithHexStr:@"#191918"];
+        }
+        return UIColor.whiteColor;
+    }];
+    self.photoView.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return [UIColor hx_colorWithHexStr:@"#191918"];
+        }
+        return UIColor.whiteColor;
+    }];
+    self.textView.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+            return [UIColor hx_colorWithHexStr:@"#191918"];
+        }
+        return UIColor.whiteColor;
+    }];
     [self.view addSubview:self.customNavBar];
     
     self.bottomViewHeightConstraint.constant = 80 + hxBottomMargin;
@@ -352,29 +329,17 @@
     if (!_customNavBar) {
         _customNavBar = [[HXPhotoCustomNavigationBar alloc] initWithFrame:CGRectMake(0, 0, HX_ScreenWidth, hxNavigationBarHeight)];
         _customNavBar.tintColor = [UIColor hx_colorWithHexStr:@"#333333"];
-#ifdef __IPHONE_13_0
-        if (@available(iOS 13.0, *)) {
-            _customNavBar.tintColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
-                if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                    return [UIColor hx_colorWithHexStr:@"#ffffff"];
-                }
-                return [UIColor hx_colorWithHexStr:@"#333333"];
-            }];
-        }
-#endif
-        [_customNavBar setBackgroundImage:[UIImage hx_imageWithColor:[UIColor clearColor] havingSize:CGSizeMake(HX_ScreenWidth, hxNavigationBarHeight)] forBarMetrics:UIBarMetricsDefault];
-        [_customNavBar setShadowImage:[UIImage new]];
-        [_customNavBar pushNavigationItem:self.navItem animated:NO];
+        _customNavBar.tintColor = [UIColor colorWithDynamicProvider:^UIColor * _Nonnull(UITraitCollection * _Nonnull traitCollection) {
+            if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+                return [UIColor hx_colorWithHexStr:@"#ffffff"];
+            }
+            return [UIColor hx_colorWithHexStr:@"#333333"];
+        }];
+        _customNavBar.transparentBackground = YES;
+        [_customNavBar hx_setLeftTitle:@"取消" target:self action:@selector(backClick)];
+        [_customNavBar hx_setRightCustomView:self.publishBtn];
     }
     return _customNavBar;
-}
-- (UINavigationItem *)navItem {
-    if (!_navItem) {
-        _navItem = [[UINavigationItem alloc] init];
-        _navItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"取消" style:UIBarButtonItemStylePlain target:self action:@selector(backClick)];
-        _navItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:self.publishBtn];
-    }
-    return _navItem;
 }
 - (UIButton *)publishBtn {
     if (!_publishBtn) {

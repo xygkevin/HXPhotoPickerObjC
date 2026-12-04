@@ -21,19 +21,13 @@
 @end
 
 @implementation HXAlbumlistView
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            self.tableView.backgroundColor = [HXPhotoCommon photoCommon].isDark ? [UIColor colorWithRed:0.125 green:0.125 blue:0.125 alpha:1] : self.manager.configuration.popupTableViewBgColor;
-        }
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    self.tableView.backgroundColor = [HXPhotoCommon photoCommon].isDark ? [UIColor colorWithRed:0.125 green:0.125 blue:0.125 alpha:1] : self.manager.configuration.popupTableViewBgColor;
 }
 - (instancetype)initWithManager:(HXPhotoManager *)manager {
     self = [super init];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         self.cellCanSetModel = YES;
         self.manager = manager;
         self.tableView.backgroundColor = [HXPhotoCommon photoCommon].isDark ? [UIColor colorWithRed:0.125 green:0.125 blue:0.125 alpha:1] : self.manager.configuration.popupTableViewBgColor;
@@ -170,13 +164,7 @@
         _tableView.dataSource = self;
         _tableView.delegate = self;
         _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-#ifdef __IPHONE_11_0
-        if (@available(iOS 11.0, *)) {
-            _tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-#else
-            if ((NO)) {
-#endif
-            }
+        _tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         [_tableView registerClass:[HXAlbumlistViewCell class] forCellReuseIdentifier:NSStringFromClass([HXAlbumlistViewCell class])];
     }
     return _tableView;
@@ -195,19 +183,13 @@
 @end
 
 @implementation HXAlbumlistViewCell
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            [self setConfiguration:self.configuration];
-        }
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self setConfiguration:self.configuration];
 }
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
     self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         self.selectedBackgroundView = self.selectedBgView;
         [self.contentView addSubview:self.coverView];
         [self.contentView addSubview:self.albumNameLb];
@@ -413,19 +395,13 @@
 @end
 
 @implementation HXAlbumTitleView
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-#ifdef __IPHONE_13_0
-    if (@available(iOS 13.0, *)) {
-        if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-            [self changeColor];
-        }
-    }
-#endif
+- (void)hx_updateColorAppearance {
+    [self changeColor];
 }
 - (instancetype)initWithManager:(HXPhotoManager *)manager {
     self = [super init];
     if (self) {
+        HXRegisterColorAppearanceChanges(self, @selector(hx_updateColorAppearance));
         self.canSelect = NO;
         self.manager = manager;
         [self addSubview:self.contentView];
@@ -436,7 +412,7 @@
             [self.contentView hx_radiusWithRadius:15 corner:UIRectCornerAllCorners];
         }
         [self changeColor];
-        self.frame = CGRectMake(0, 0, [UIScreen mainScreen].bounds.size.width - 120, 30);
+        self.frame = CGRectMake(0, 0, HX_ScreenWidth - 120, 30);
         self.contentView.hx_h = 30;
         self.titleLb.hx_centerY = self.hx_h / 2;
         self.arrowIcon.hx_centerY = self.titleLb.hx_centerY;
@@ -477,63 +453,65 @@
     if (textWidth > maxWidth) {
         textWidth = maxWidth;
     }
-    
-    [UIView animateWithDuration:0.15 animations:^{
+    [UIView animateWithDuration:0.25 animations:^{
         self.titleLb.hx_w = textWidth;
         [self setTitleFrame];
-    } completion:^(BOOL finished) {
-        [self setupContentViewFrame]; /// 这里重新设置下,防止偶尔打开后不居中的问题
     }];
 }
 - (CGFloat)getTextWidth:(CGFloat)margin {
-    CGFloat maxWidth = [UIScreen mainScreen].bounds.size.width - margin - 10 - 5 - self.arrowIcon.hx_w - (30 - self.arrowIcon.hx_h) / 2;
+    CGFloat maxWidth = HX_ScreenWidth - margin - 10 - 5 - self.arrowIcon.hx_w - (30 - self.arrowIcon.hx_h) / 2;
 //    CGFloat textWidth = self.titleLb.hx_getTextWidth;
 //    if (textWidth > maxWidth) {
 //        textWidth = maxWidth;
 //    }
     return maxWidth;
 }
+- (CGFloat)titleContentWidth {
+    return self.titleLb.hx_w + 5 + self.arrowIcon.hx_w + 10 + (30 - self.arrowIcon.hx_h) / 2;
+}
+- (CGSize)intrinsicContentSize {
+    return CGSizeMake([self titleContentWidth], 30);
+}
 - (void)setSubViewFrame {
-    CGFloat width = (self.titleLb.hx_w + 5 + self.arrowIcon.hx_w + 10 + (30 - self.arrowIcon.hx_h) / 2.0);
     self.titleLb.hx_x = 10;
-    self.arrowIcon.hx_x = CGRectGetMaxX(self.titleLb.frame) + 5.0;
-    self.contentView.hx_w = width;
-    self.contentView.hx_centerX = self.hx_w / 2.0;
+    self.titleLb.hx_h = 30;
+    self.titleLb.hx_centerY = 15;
+    self.arrowIcon.hx_x = CGRectGetMaxX(self.titleLb.frame) + 5;
+    self.arrowIcon.hx_centerY = self.titleLb.hx_centerY;
+    self.contentView.hx_size = CGSizeMake([self titleContentWidth], 30);
+    [self centerContentView];
 }
 - (void)setTitleFrame {
     [self setSubViewFrame];
-    [self setupContentViewFrame];
+    [self invalidateIntrinsicContentSize];
 }
 - (BOOL)selected {
     return self.button.selected;
 }
-    
-- (void)setupContentViewFrame {
-    if (self.superview && [self.superview isKindOfClass:NSClassFromString(@"_UITAMICAdaptorView")]) {
-        CGFloat superViewX = self.superview.hx_x;
-        if (superViewX == 0) {
-            superViewX = self.superview.superview.hx_x;
-        }
-        CGFloat temp_x = superViewX + self.contentView.hx_x;
-        CGFloat windowWidth = [HXPhotoTools keyWindow].hx_w;
-        CGFloat w_x = (windowWidth - self.contentView.hx_w) / 2.0;
-        if (temp_x > w_x) {
-            CGFloat contentX = w_x - superViewX;
-            if (contentX >= 0) {
-                self.contentView.hx_x = contentX;
-            } else {
-                self.contentView.hx_x = 0;
-            }
-        } else {
-            CGFloat difference = w_x - temp_x;
-            self.contentView.hx_x += difference;
-        }
+- (void)centerContentView {
+    CGFloat contentWidth = self.contentView.hx_w;
+    CGFloat contentX = (self.hx_w - contentWidth) / 2.0;
+    if (self.window != nil && self.hx_w > 0) {
+        CGRect frameInWindow = [self convertRect:self.bounds toView:self.window];
+        contentX = (CGRectGetWidth(self.window.bounds) - contentWidth) / 2.0 - frameInWindow.origin.x;
     }
+    CGFloat maxX = MAX(self.hx_w - contentWidth, 0);
+    if (contentX < 0) {
+        contentX = 0;
+    } else if (contentX > maxX) {
+        contentX = maxX;
+    }
+    self.contentView.hx_x = contentX;
+    self.contentView.hx_centerY = (self.hx_h > 0 ? self.hx_h : 30) / 2.0;
+}
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    [self setNeedsLayout];
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
     self.button.frame = self.bounds;
-    [self setupContentViewFrame];
+    [self setSubViewFrame];
 }
 - (UIView *)contentView {
     if (!_contentView) {
@@ -635,6 +613,9 @@
 @implementation HXAlbumTitleButton
 
 - (void)setHighlighted:(BOOL)highlighted {
+    if (self.highlighted == highlighted) {
+        return;
+    }
     [super setHighlighted:highlighted];
     if (self.highlightedBlock) {
         self.highlightedBlock(highlighted);

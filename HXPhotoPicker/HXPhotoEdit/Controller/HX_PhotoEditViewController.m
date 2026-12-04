@@ -56,8 +56,6 @@
 
 @implementation HX_PhotoEditViewController
 - (void)dealloc {
-    [[NSNotificationCenter defaultCenter] removeObserver:self name:UIApplicationDidChangeStatusBarOrientationNotification object:nil];
-    [[NSNotificationCenter defaultCenter] removeObserver:self name:UIApplicationWillChangeStatusBarOrientationNotification object:nil];
 }
 - (instancetype)init {
     self = [super init];
@@ -117,15 +115,6 @@
     return UIRectEdgeAll;
 }
 
-- (BOOL)shouldAutorotate {
-    if (!self.supportRotation) {
-        return NO;
-    }
-    if (self.configuration.supportRotation) {
-        return YES;
-    }
-    return NO;
-}
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
     if (!self.supportRotation) {
         return self.configuration.supportedInterfaceOrientations;
@@ -144,11 +133,7 @@
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    [self.navigationController setNavigationBarHidden:YES];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-    [[UIApplication sharedApplication] setStatusBarHidden:YES withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+    [self setNeedsStatusBarAppearanceUpdate];
 }
 - (BOOL)prefersStatusBarHidden {
     return YES;
@@ -166,8 +151,6 @@
     self.orientationDidChange = NO;
     [self setupUI];
     
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationChanged:) name:UIApplicationDidChangeStatusBarOrientationNotification object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationWillChanged:) name:UIApplicationWillChangeStatusBarOrientationNotification object:nil];
     
     [self hiddenTopBottomView];
 }
@@ -204,6 +187,13 @@
         [self.view addSubview:self.brushLineWidthPromptView];
     }
 }
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+    [self deviceOrientationWillChanged:nil];
+    [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+        [self deviceOrientationChanged:nil];
+    }];
+}
 - (void)deviceOrientationWillChanged:(NSNotification *)notify {
     if (self.editingView.clipping) {
         [self.toolsView endCliping];
@@ -217,7 +207,7 @@
     self.orientationDidChange = YES;
 }
 - (void)changeSubviewFrame {
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.view.hx_interfaceOrientation;
     CGFloat leftMargin = hxBottomMargin;
     if (orientation == UIInterfaceOrientationPortrait || orientation == UIInterfaceOrientationPortraitUpsideDown || HX_UI_IS_IPAD) {
         leftMargin = 0;
@@ -428,7 +418,7 @@
     
     CGFloat imageX = (self.editingView.clipZoomView.hx_w / screenScale - self.editingView.clippingView.hx_w) / 2 * screenScale;
     CGFloat imageY = (self.editingView.clipZoomView.hx_h / screenScale - self.editingView.clippingView.hx_h) / 2 * screenScale;
-    CGRect rect = [self.editingView convertRect:CGRectMake(imageX, imageY, width, height) toView:[HXPhotoTools keyWindow]];
+    CGRect rect = [self.editingView convertRect:CGRectMake(imageX, imageY, width, height) toView:self.view.hx_keyWindow];
     return rect;
 }
 - (UIImage *)getCurrentImage {

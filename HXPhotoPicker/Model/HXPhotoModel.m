@@ -136,11 +136,7 @@
                     return HXPhotoModelFormatGIF;
             }
             if (self.thumbPhoto) {
-                if (UIImagePNGRepresentation(self.thumbPhoto)) {
-                    return HXPhotoModelFormatPNG;
-                }else {
-                    return HXPhotoModelFormatJPG;
-                }
+                return UIImagePNGRepresentation(self.thumbPhoto) ? HXPhotoModelFormatPNG : HXPhotoModelFormatJPG;
             }
             if (self.networkPhotoUrl) {
                 if ([[self.networkPhotoUrl.absoluteString lowercaseString] hasSuffix:@"png"]) {
@@ -493,8 +489,8 @@
 - (CGSize)endImageSize
 {
     if (_endImageSize.width == 0 || _endImageSize.height == 0) {
-        CGFloat width = [UIScreen mainScreen].bounds.size.width;
-        CGFloat height = [UIScreen mainScreen].bounds.size.height;
+        CGFloat width = HX_ScreenWidth;
+        CGFloat height = HX_ScreenHeight;
         CGFloat imgWidth = self.imageSize.width;
         CGFloat imgHeight = self.imageSize.height;
         CGFloat w;
@@ -502,7 +498,7 @@
         NSThread *thread = [NSThread currentThread];
         UIInterfaceOrientation orientation = UIInterfaceOrientationPortrait;
         if (thread.isMainThread) {
-            orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+            orientation = [UIView hx_currentInterfaceOrientation];
         }
         if ((orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft) && !HX_UI_IS_IPAD) {
             w = height / self.imageSize.height * imgWidth;
@@ -519,7 +515,7 @@
 - (CGSize)previewViewSize {
     if (_previewViewSize.width == 0 || _previewViewSize.height == 0) {
         _previewViewSize = self.endImageSize;
-        CGFloat height = [UIScreen mainScreen].bounds.size.height;
+        CGFloat height = HX_ScreenHeight;
         if ([HXPhotoCommon photoCommon].isHapticTouch) {
             if (_previewViewSize.height > height * 0.6f) {
                 _previewViewSize.height = height * 0.6f;
@@ -575,10 +571,6 @@
                     // 英文
                     _barTitle = [NSString stringWithFormat:@"%@ %@",[self.creationDate hx_dateStringWithFormat:@"MMM dd"],[self.creationDate hx_getNowWeekday]];
                 } break;
-                case HXPhotoLanguageTypeId : {
-                    // 印尼语
-                    _barTitle = [NSString stringWithFormat:@"%@ %@",[self.creationDate hx_dateStringWithFormat:@"dd MMM"],[self.creationDate hx_getNowWeekday]];
-                } break;
                 default : {
                     NSString *language = [NSLocale preferredLanguages].firstObject;
                     if ([language hasPrefix:@"zh"] ||
@@ -610,30 +602,6 @@
                 case HXPhotoLanguageTypeEn : {
                     // 英文
                     _barTitle = [self.creationDate hx_dateStringWithFormat:@"MMM dd, yyyy"];
-                } break;
-                case HXPhotoLanguageTypeId : {
-                    // 英文
-                    _barTitle = [self.creationDate hx_dateStringWithFormat:@"dd MMM yyyy"];
-                } break;
-                case HXPhotoLanguageTypeFil: {
-                    // 菲律宾语（跟英语相近，用英式）
-                    _barTitle = [self.creationDate hx_dateStringWithFormat:@"dd MMM yyyy"];
-                } break;
-                case HXPhotoLanguageTypeTh: {
-                    // 泰语（泰国通常用 dd MMM yyyy）
-                    _barTitle = [self.creationDate hx_dateStringWithFormat:@"dd MMM yyyy"];
-                } break;
-                case HXPhotoLanguageTypePl: {
-                    // 波兰语（波兰语常用 dd MMM yyyy）
-                    _barTitle = [self.creationDate hx_dateStringWithFormat:@"dd MMM yyyy"];
-                } break;
-                case HXPhotoLanguageTypeVi: {
-                    // 越南语（泰国通常用 dd MMM yyyy）
-                    _barTitle = [self.creationDate hx_dateStringWithFormat:@"dd MMM yyyy"];
-                } break;
-                case HXPhotoLanguageTypeMs: {
-                    // 马来语（与印尼语相似）
-                    _barTitle = [self.creationDate hx_dateStringWithFormat:@"dd MMM yyyy"];
                 } break;
                 default : {
                     NSString *language = [NSLocale preferredLanguages].firstObject;
@@ -1016,12 +984,8 @@
         [[YYWebImageManager sharedManager] requestImageWithURL:self.networkPhotoUrl options:0 progress:nil transform:nil completion:^(UIImage * _Nullable image, NSURL * _Nonnull url, YYWebImageFromType from, YYWebImageStage stage, NSError * _Nullable error) {
             if (image) {
                 if (success) {
-                    NSData *imageData;
-                    if (UIImagePNGRepresentation(image)) {
-                        //返回为png图像。
-                        imageData = UIImagePNGRepresentation(image);
-                    }else {
-                        //返回为JPEG图像。
+                    NSData *imageData = UIImagePNGRepresentation(image);
+                    if (!imageData) {
                         imageData = UIImageJPEGRepresentation(image, 1.0);
                     }
                     dispatch_async(dispatch_get_main_queue(), ^{
@@ -1367,8 +1331,8 @@
     }
 //    PHVideoRequestOptionsDeliveryMode mode = [presetName isEqualToString:AVAssetExportPresetHighestQuality] ? PHVideoRequestOptionsDeliveryModeHighQualityFormat : PHVideoRequestOptionsDeliveryModeFastFormat;
     [self requestAVAssetStartRequestICloud:startRequestICloud progressHandler:iCloudProgressHandler success:^(AVAsset * _Nullable avAsset, AVAudioMix * _Nullable audioMix, HXPhotoModel * _Nullable model, NSDictionary * _Nullable info) {
-        NSArray *presets = [AVAssetExportSession exportPresetsCompatibleWithAsset:avAsset];
-        if ([presets containsObject:presetName]) {
+        [AVAssetExportSession determineCompatibilityOfExportPreset:presetName withAsset:avAsset outputFileType:nil completionHandler:^(BOOL compatible) {
+        if (compatible) {
             AVAssetExportSession *session = [[AVAssetExportSession alloc] initWithAsset:avAsset presetName:presetName];
             NSString *fileName = [[NSString hx_fileName] stringByAppendingString:@".mp4"];
             NSString *fullPathToFile = [NSTemporaryDirectory() stringByAppendingPathComponent:fileName];
@@ -1432,6 +1396,7 @@
             }
             if (HXShowLog) NSSLog(@"该设备不支持:%@",presetName);
         }
+        }];
     } failed:failed];
 }
 - (PHContentEditingInputRequestID)requestImageURLStartRequestICloud:(void (^)(PHContentEditingInputRequestID iCloudRequestId, HXPhotoModel *model))startRequestICloud
@@ -1749,12 +1714,9 @@
             imageData = self.photoEdit.editPreviewData;
             suffix = @"jpeg";
         }else {
-            if (UIImagePNGRepresentation(image)) {
-                //返回为png图像。
-                imageData = UIImagePNGRepresentation(image);
-                suffix = @"png";
-            }else {
-                //返回为JPEG图像。
+            imageData = UIImagePNGRepresentation(image);
+            suffix = @"png";
+            if (!imageData) {
                 imageData = UIImageJPEGRepresentation(image, 1);
                 suffix = @"jpeg";
             }
@@ -1787,11 +1749,8 @@
         if (self.photoEdit) {
             suffix = @"jpeg";
         }else {
-            if (UIImagePNGRepresentation([UIImage imageWithData:imageData])) {
-                suffix = @"png";
-            }else {
-                suffix = @"jpeg";
-            }
+            UIImage *image = [UIImage imageWithData:imageData];
+            suffix = UIImagePNGRepresentation(image) ? @"png" : @"jpeg";
         }
         NSString *fileName = [[NSString hx_fileName] stringByAppendingString:[NSString stringWithFormat:@".%@",suffix]];
         NSString *fullPathToFile = [NSTemporaryDirectory() stringByAppendingPathComponent:fileName];

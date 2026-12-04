@@ -36,7 +36,7 @@
 #import "YYKit.h"
 #endif
 
-@interface HXPreviewLivePhotoView ()<PHLivePhotoViewDelegate, NSURLConnectionDataDelegate>
+@interface HXPreviewLivePhotoView ()<PHLivePhotoViewDelegate>
 @property (strong, nonatomic) PHLivePhotoView *livePhotoView;
 @property (assign, nonatomic) BOOL livePhotoAnimating;
 @property (assign, nonatomic) PHImageRequestID requestID;
@@ -151,6 +151,23 @@
         weakSelf.progressView.hidden = YES;
     }];
 }
+- (NSHTTPURLResponse *)hx_headResponseForRequest:(NSURLRequest *)request error:(NSError **)error {
+    dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
+    __block NSHTTPURLResponse *response = nil;
+    __block NSError *requestError = nil;
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *urlResponse, NSError *taskError) {
+        if ([urlResponse isKindOfClass:[NSHTTPURLResponse class]]) {
+            response = (NSHTTPURLResponse *)urlResponse;
+        }
+        requestError = taskError;
+        dispatch_semaphore_signal(semaphore);
+    }] resume];
+    dispatch_semaphore_wait(semaphore, DISPATCH_TIME_FOREVER);
+    if (error) {
+        *error = requestError;
+    }
+    return response;
+}
 - (void)getLivePhotoAssetLength {
     if (self.cacheImage && self.cacheVideo) {
         [self downloadLivePhoto];
@@ -158,23 +175,16 @@
     }
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         NSMutableURLRequest *imageURLRequest = [NSMutableURLRequest requestWithURL:self.model.networkPhotoUrl];
-        [imageURLRequest setHTTPMethod:@"HEAD"];
-        NSHTTPURLResponse *imageResp = nil;
+        imageURLRequest.HTTPMethod = @"HEAD";
         NSError *imageErr = nil;
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-        [NSURLConnection sendSynchronousRequest:imageURLRequest returningResponse:&imageResp error:&imageErr];
-        
+        NSHTTPURLResponse *imageResp = [self hx_headResponseForRequest:imageURLRequest error:&imageErr];
         if (self.cacheImage) {
             self.imageCurrentLength = imageResp.expectedContentLength;
         }
         NSMutableURLRequest *videoURLRequest = [NSMutableURLRequest requestWithURL:self.model.livePhotoVideoURL];
-        [videoURLRequest setHTTPMethod:@"HEAD"];
-        
-        NSHTTPURLResponse *videoResp = nil;
+        videoURLRequest.HTTPMethod = @"HEAD";
         NSError *videoErr = nil;
-        [NSURLConnection sendSynchronousRequest:videoURLRequest returningResponse:&videoResp error:&videoErr];
-#pragma clang diagnostic pop
+        NSHTTPURLResponse *videoResp = [self hx_headResponseForRequest:videoURLRequest error:&videoErr];
         if (!imageErr && !videoErr) {
             self.totalLength = videoResp.expectedContentLength + imageResp.expectedContentLength;
         }
@@ -206,7 +216,7 @@
         dispatch_async(dispatch_get_main_queue(), ^{
             imageDownloadCompletion = YES;
             if (error) {
-                [[HXPhotoTools keyWindow] hx_showImageHUDText:[NSBundle hx_localizedStringForKey:@"下载失败，请重试！"]];
+                [self.hx_keyWindow hx_showImageHUDText:[NSBundle hx_localizedStringForKey:@"下载失败，请重试！"]];
             }
             if (image) {
 #if HasSDWebImage
@@ -247,7 +257,7 @@
         weakSelf.videoTask = nil;
         videoDownloadCompletion = YES;
         [weakSelf hideLoading];
-        [[HXPhotoTools keyWindow] hx_showImageHUDText:@"下载失败!"];
+        [self.hx_keyWindow hx_showImageHUDText:@"下载失败!"];
     }];
 }
 - (BOOL)imageCacheLocal {

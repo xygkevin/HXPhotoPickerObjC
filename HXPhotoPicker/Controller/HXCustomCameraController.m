@@ -17,7 +17,8 @@ const CGFloat HXZoomRate = 1.0f;
 @property (strong, nonatomic) dispatch_queue_t videoQueue;
 @property (strong, nonatomic) AVCaptureSession *captureSession;
 @property (weak, nonatomic) AVCaptureDeviceInput *activeVideoInput;
-@property (strong, nonatomic) AVCapturePhotoOutput *photoOutput;
+
+@property (strong, nonatomic) AVCapturePhotoOutput *imageOutput;
 @property (strong, nonatomic) AVCaptureMovieFileOutput *movieOutput;
 @property (strong, nonatomic) NSURL *outputURL;
 @property (strong, nonatomic) CMMotionManager *motionManager;
@@ -32,6 +33,7 @@ const CGFloat HXZoomRate = 1.0f;
     if (self) {
         self.motionManager = [[CMMotionManager alloc] init];
         self.motionManager.deviceMotionUpdateInterval = 1/15.0;
+        self.flashMode = AVCaptureFlashModeAuto;
         
     }
     return self;
@@ -130,25 +132,21 @@ const CGFloat HXZoomRate = 1.0f;
     }
     return _movieOutput;
 }
-
-//- (AVCaptureStillImageOutput *)imageOutput {
-//    if (!_imageOutput) {
-//        _imageOutput = [[AVCaptureStillImageOutput alloc] init];
-//        _imageOutput.outputSettings = @{AVVideoCodecKey : AVVideoCodecJPEG};
-//        _imageOutput.highResolutionStillImageOutputEnabled = YES;
-//    }
-//    return _imageOutput;
-//}
-
-- (AVCapturePhotoOutput *)photoOutput {
-    if (!_photoOutput) {
-        _photoOutput = [[AVCapturePhotoOutput alloc] init];
+- (AVCapturePhotoOutput *)imageOutput {
+    if (!_imageOutput) {
+        _imageOutput = [[AVCapturePhotoOutput alloc] init];
     }
-    return _photoOutput;
+    return _imageOutput;
 }
 - (void)initImageOutput {
-    if ([self.captureSession canAddOutput:self.photoOutput]) {
-        [self.captureSession addOutput:self.photoOutput];
+    if ([self.captureSession canAddOutput:self.imageOutput]) {
+        [self.captureSession addOutput:self.imageOutput];
+        if (@available(iOS 16.0, *)) {
+            NSArray<NSValue *> *dimensions = self.activeCamera.activeFormat.supportedMaxPhotoDimensions;
+            if (dimensions.count) {
+                self.imageOutput.maxPhotoDimensions = dimensions.lastObject.CMVideoDimensionsValue;
+            }
+        }
     }
 }
 - (void)initMovieOutput {
@@ -208,14 +206,7 @@ const CGFloat HXZoomRate = 1.0f;
 //    }
 }
 - (AVCaptureDevice *)cameraWithPosition:(AVCaptureDevicePosition)position {
-    AVCaptureDeviceDiscoverySession *discoverySession = [AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes:@[AVCaptureDeviceTypeBuiltInWideAngleCamera] mediaType:AVMediaTypeVideo position:position];
-    NSArray<AVCaptureDevice *> *devices = [discoverySession devices];
-    for (AVCaptureDevice *device in devices) {
-        if (device.position == position) {
-            return device;
-        }
-    }
-    return nil;
+    return [AVCaptureDevice defaultDeviceWithDeviceType:AVCaptureDeviceTypeBuiltInWideAngleCamera mediaType:AVMediaTypeVideo position:position];
 }
 - (AVCaptureDevice *)activeCamera {
     return self.activeVideoInput.device;
@@ -235,7 +226,8 @@ const CGFloat HXZoomRate = 1.0f;
     return self.cameraCount > 1;
 }
 - (NSUInteger)cameraCount {
-    return [AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes:@[AVCaptureDeviceTypeBuiltInWideAngleCamera] mediaType:AVMediaTypeVideo position:AVCaptureDevicePositionUnspecified].devices.count;
+    AVCaptureDeviceDiscoverySession *session = [AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes:@[AVCaptureDeviceTypeBuiltInWideAngleCamera] mediaType:AVMediaTypeVideo position:AVCaptureDevicePositionUnspecified];
+    return session.devices.count;
 }
 - (BOOL)switchCameras {
     if (![self canSwitchCameras]) {
@@ -352,29 +344,6 @@ static const NSString *HXCustomCameraAdjustingExposureContext;
 - (BOOL)cameraHasFlash {
     return [[self activeCamera] hasFlash];
 }
-- (AVCaptureFlashMode)flashMode {
-    return [AVCapturePhotoSettings photoSettings].flashMode;
-}
-- (void)setFlashMode:(AVCaptureFlashMode)flashMode {
-
-    if ([AVCapturePhotoSettings photoSettings].flashMode == flashMode) {
-        return;
-    }
-    if (![self.photoOutput.supportedFlashModes containsObject:@(flashMode)]) {
-        return;
-    }
-    AVCaptureDevice *device = [self activeCamera];
-    NSError *error;
-    if ([device lockForConfiguration:&error]) {
-        [AVCapturePhotoSettings photoSettings].flashMode = flashMode;
-        [device unlockForConfiguration];
-    } else {
-        if ([self.delegate respondsToSelector:@selector(deviceConfigurationFailedWithError:)]) {
-            [self.delegate deviceConfigurationFailedWithError:error];
-        }
-    }
-    
-}
 // 手电筒
 - (BOOL)cameraHasTorch {
     return [[self activeCamera] hasTorch];
@@ -403,61 +372,28 @@ static const NSString *HXCustomCameraAdjustingExposureContext;
     }
 }
 - (void)captureStillImage {
-    
-    AVCapturePhotoSettings *photoSettings = [AVCapturePhotoSettings photoSettings];
-    if ([self.photoOutput.availablePhotoCodecTypes containsObject:AVVideoCodecTypeJPEG]) {
-        NSDictionary *format = @{AVVideoCodecKey: AVVideoCodecTypeJPEG};
-        photoSettings = [AVCapturePhotoSettings photoSettingsWithFormat:format];
+    AVCapturePhotoSettings *settings = [AVCapturePhotoSettings photoSettings];
+    if ([self.imageOutput.supportedFlashModes containsObject:@(self.flashMode)]) {
+        settings.flashMode = self.flashMode;
     }
-    photoSettings.photoQualityPrioritization = AVCapturePhotoQualityPrioritizationBalanced;
-    [self.photoOutput capturePhotoWithSettings:photoSettings delegate:self];
-    
-//    AVCaptureConnection *connection = [self.imageOutput connectionWithMediaType:AVMediaTypeVideo];
-//    
-//    if (connection.isVideoOrientationSupported) {
-//        connection.videoOrientation = [self currentVideoOrientation];
-//    }
-//    
-//    AVCaptureDevicePosition position = [[self activeCamera] position];
-//    if (position == AVCaptureDevicePositionUnspecified ||
-//        position == AVCaptureDevicePositionFront) {
-//        connection.videoMirrored = YES;
-//    }else {
-//        connection.videoMirrored = NO;
-//    }
-//    HXWeakSelf
-//    id handler = ^(CMSampleBufferRef sampleBuffer, NSError *error) {
-//        if (sampleBuffer != NULL) {
-//            
-//            NSData *imageData = [AVCaptureStillImageOutput jpegStillImageNSDataRepresentation:sampleBuffer];
-//            UIImage *image = [[UIImage alloc] initWithData:imageData];
-//            if ([weakSelf.delegate respondsToSelector:@selector(takePicturesComplete:)]) {
-//                [weakSelf.delegate takePicturesComplete:image];
-//            }
-//        } else {
-//            if ([weakSelf.delegate respondsToSelector:@selector(takePicturesFailed)]) {
-//                [weakSelf.delegate takePicturesFailed];
-//            }
-//        }
-//    };
-//    
-//    [self.imageOutput captureStillImageAsynchronouslyFromConnection:connection completionHandler:handler];
+    AVCaptureConnection *connection = [self.imageOutput connectionWithMediaType:AVMediaTypeVideo];
+    HXApplyCaptureVideoOrientation(connection, [self currentVideoOrientation]);
+    AVCaptureDevicePosition position = [[self activeCamera] position];
+    connection.videoMirrored = (position == AVCaptureDevicePositionUnspecified || position == AVCaptureDevicePositionFront);
+    [self.imageOutput capturePhotoWithSettings:settings delegate:self];
 }
 
 - (void)captureOutput:(AVCapturePhotoOutput *)output didFinishProcessingPhoto:(AVCapturePhoto *)photo error:(NSError *)error {
-    if (error) {
-        if ([self.delegate respondsToSelector:@selector(takePicturesFailed)]) {
-            [self.delegate takePicturesFailed];
-        }
-    } else {
-        NSData *imageData = [photo fileDataRepresentation];
-        UIImage *image = [[UIImage alloc] initWithData:imageData];
+    NSData *imageData = photo.fileDataRepresentation;
+    UIImage *image = imageData ? [[UIImage alloc] initWithData:imageData] : nil;
+    if (image) {
         if ([self.delegate respondsToSelector:@selector(takePicturesComplete:)]) {
             [self.delegate takePicturesComplete:image];
         }
+    } else if ([self.delegate respondsToSelector:@selector(takePicturesFailed)]) {
+        [self.delegate takePicturesFailed];
     }
 }
-
 - (AVCaptureVideoOrientation)currentVideoOrientation {
     
     AVCaptureVideoOrientation orientation;
@@ -492,9 +428,7 @@ static const NSString *HXCustomCameraAdjustingExposureContext;
             [self.movieOutput setOutputSettings:outputSettings forConnection:videoConnection];
         }
         
-        if ([videoConnection isVideoOrientationSupported]) {
-            videoConnection.videoOrientation = (AVCaptureVideoOrientation)_deviceOrientation;
-        }
+        HXApplyCaptureVideoOrientation(videoConnection, (AVCaptureVideoOrientation)_deviceOrientation);
         
         AVCaptureDevice *device = [self activeCamera];
         if (device.isSmoothAutoFocusSupported) {

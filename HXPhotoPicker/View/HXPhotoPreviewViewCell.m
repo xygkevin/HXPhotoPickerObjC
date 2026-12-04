@@ -48,7 +48,7 @@
     CGFloat w;
     CGFloat h;
     
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.hx_interfaceOrientation;
     if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft) {
         w = height / self.model.imageSize.height * imgWidth;
         h = height;
@@ -67,7 +67,7 @@
     CGFloat w;
     CGFloat h;
     
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.hx_interfaceOrientation;
     if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft) {
         w = height / self.model.imageSize.height * imgWidth;
         h = height;
@@ -106,7 +106,7 @@
     CGFloat h;
     
     
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.hx_interfaceOrientation;
     if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft) {
         w = height / self.model.imageSize.height * imgWidth;
         h = height;
@@ -215,13 +215,7 @@
     _scrollView.delaysContentTouches = NO;
     _scrollView.canCancelContentTouches = YES;
     _scrollView.alwaysBounceVertical = NO;
-#ifdef __IPHONE_11_0
-    if (@available(iOS 11.0, *)) {
-        _scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-#else
-        if ((NO)) {
-#endif
-        }
+    _scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         UITapGestureRecognizer *tap1 = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(singleTap:)];
         [_scrollView addGestureRecognizer:tap1];
         UITapGestureRecognizer *tap2 = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(doubleTap:)];

@@ -8,11 +8,9 @@
 
 #import <UIKit/UIKit.h>
 
-#ifdef __IPHONE_11_0
 @interface HXCustomLayer : CALayer
 
 @end
-#endif
 
 
 @interface HXCustomCollectionReusableView : UICollectionReusableView

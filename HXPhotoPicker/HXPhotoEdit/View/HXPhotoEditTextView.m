@@ -19,7 +19,7 @@
 
 #define HXEditTextBlankWidth 22
 #define HXEditTextRadius 8.f
-#define HXEditTextBottomViewMargin ([HXPhotoTools keyWindowScene].interfaceOrientation == UIInterfaceOrientationPortrait || [HXPhotoTools keyWindowScene].interfaceOrientation == UIInterfaceOrientationPortraitUpsideDown) ? hxBottomMargin : 10
+#define HXEditTextBottomViewMargin (([UIView hx_currentInterfaceOrientation] == UIInterfaceOrientationPortrait || [UIView hx_currentInterfaceOrientation] == UIInterfaceOrientationPortraitUpsideDown) ? hxBottomMargin : 10)
 
 @interface HXPhotoEditTextView ()<UITextViewDelegate, UICollectionViewDataSource, UICollectionViewDelegate, NSLayoutManagerDelegate>
 @property (nonatomic, strong) NSMutableArray *rectArray;
@@ -56,6 +56,7 @@
 @property (assign, nonatomic) BOOL showBackgroudColor;
 @property (assign, nonatomic) NSInteger maxIndex;
 @property (assign, nonatomic) BOOL textIsDelete;
+@property (assign, nonatomic) BOOL orientationDismissEnabled;
 @end
 
 @implementation HXPhotoEditTextView
@@ -73,9 +74,9 @@
     view.textModel = textModel;
     view.textColors = configuration.textColors;
     view.completion = completion;
-    view.frame = [UIScreen mainScreen].bounds;
+    view.frame = HXCurrentScreenBounds();
     view.hx_y = view.hx_h;
-    [[HXPhotoTools keyWindow] addSubview:view];
+    [[UIView hx_currentKeyWindow] addSubview:view];
     [view show];
     return view;
 }
@@ -94,7 +95,7 @@
     self.textBtn.layer.cornerRadius = 1.f;
     [self.textBtn setImage:[UIImage hx_imageContentsOfFile:@"hx_photo_edit_text_ normal"] forState:UIControlStateNormal];
     [self.textBtn setImage:[UIImage hx_imageContentsOfFile:@"hx_photo_edit_text_selected"] forState:UIControlStateSelected];
-    UIInterfaceOrientation orientation = [HXPhotoTools keyWindowScene].interfaceOrientation;
+    UIInterfaceOrientation orientation = self.hx_interfaceOrientation;
     if (orientation == UIInterfaceOrientationLandscapeRight || orientation == UIInterfaceOrientationLandscapeLeft) {
         self.topViewHeightConstraint.constant = 50;
         self.topLeftConstraint.constant = hxTopMargin;
@@ -136,7 +137,21 @@
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardWillAppearance:) name:UIKeyboardWillShowNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardWillDismiss:) name:UIKeyboardWillHideNotification object:nil];
 
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(deviceOrientationWillChanged) name:UIApplicationWillChangeStatusBarOrientationNotification object:nil];
+    self.orientationDismissEnabled = NO;
+    [[UIDevice currentDevice] beginGeneratingDeviceOrientationNotifications];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(hx_deviceOrientationChanged:) name:UIDeviceOrientationDidChangeNotification object:nil];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self.orientationDismissEnabled = YES;
+    });
+}
+- (void)hx_deviceOrientationChanged:(NSNotification *)notification {
+    if (!self.orientationDismissEnabled) {
+        return;
+    }
+    if (!UIDeviceOrientationIsValidInterfaceOrientation(UIDevice.currentDevice.orientation)) {
+        return;
+    }
+    [self deviceOrientationWillChanged];
 }
 - (void)deviceOrientationWillChanged {
     [self.textView endEditing:YES];
@@ -321,11 +336,10 @@
     return newSize.width;
 }
 - (UIImage *)snapshotCALayer:(UIView *)view {
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake([self getTextMaximumWidthWithView:view], view.hx_h), NO, [UIScreen mainScreen].scale);
-    [view.layer renderInContext:UIGraphicsGetCurrentContext()];
-    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    return image;
+    CGSize size = CGSizeMake([self getTextMaximumWidthWithView:view], view.hx_h);
+    return HXGraphicsImage(size, HXScreenScale(), NO, ^(CGContextRef context) {
+        [view.layer renderInContext:context];
+    });
 }
 - (IBAction)didTextBtnClick:(UIButton *)sender {
     sender.selected = !sender.selected;

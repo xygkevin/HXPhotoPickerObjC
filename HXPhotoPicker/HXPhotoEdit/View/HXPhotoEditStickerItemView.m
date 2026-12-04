@@ -308,7 +308,7 @@
         if (isMoveCenter && !isDelete) {
             /** 超出边界线 重置会中间 */
             [UIView animateWithDuration:0.25f animations:^{
-                self.center = [self.superview convertPoint:[HXPhotoTools keyWindow].center fromView:(UIView *)[HXPhotoTools keyWindow]];
+                self.center = [self.superview convertPoint:self.hx_keyWindow.center fromView:(UIView *)self.hx_keyWindow];
             }];
         }
     }

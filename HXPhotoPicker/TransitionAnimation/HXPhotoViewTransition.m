@@ -7,6 +7,7 @@
 //
 
 #import "HXPhotoViewTransition.h"
+#import "HXPhotoCustomNavigationBar.h"
 #import "HXPhotoViewController.h"
 #import "HXPhotoPreviewViewController.h"
 #import "HXPhotoPreviewBottomView.h"
@@ -76,8 +77,8 @@
     model.endImageSize = CGSizeZero;
     CGFloat imgWidht = model.endImageSize.width;
     CGFloat imgHeight = model.endImageSize.height;
-    CGFloat width = [UIScreen mainScreen].bounds.size.width;
-    CGFloat height = [UIScreen mainScreen].bounds.size.height; 
+    CGFloat width = HX_ScreenWidth;
+    CGFloat height = HX_ScreenHeight; 
     self.imageView = [[UIImageView alloc] initWithImage:image];
     UIView *tempBgView = [[UIView alloc] initWithFrame:containerView.bounds];
     tempBgView.backgroundColor = [HXPhotoCommon photoCommon].isDark ? [[UIColor blackColor] colorWithAlphaComponent:0] : [toVC.manager.configuration.previewPhotoViewBgColor colorWithAlphaComponent:0];
@@ -98,7 +99,7 @@
     toVC.bottomView.alpha = 0;
     fromCell.hidden = YES;
     
-    toVC.navigationController.navigationBar.userInteractionEnabled = NO;
+    toVC.hx_navigationBar.userInteractionEnabled = NO;
     UIViewAnimationOptions option = UIViewAnimationOptionLayoutSubviews;
     
     [UIView animateWithDuration:0.2 animations:^{
@@ -120,7 +121,7 @@
         toVC.collectionView.hidden = NO;
         [tempBgView removeFromSuperview];
         [self.imageView removeFromSuperview];
-        toVC.navigationController.navigationBar.userInteractionEnabled = YES;
+        toVC.hx_navigationBar.userInteractionEnabled = YES;
         [transitionContext completeTransition:YES];
     }];
 }
@@ -151,17 +152,15 @@
     [containerView addSubview:fromVC.view];
     if (transitionContext.interactive && !fromVC.bottomView.userInteractionEnabled) {
         tempBgView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:1];
-        [toVC.navigationController setNavigationBarHidden:NO];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-        [[UIApplication sharedApplication] setStatusBarHidden:NO withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+        toVC.hx_navigationBar.hidden = NO;
+        toVC.hx_navigationBar.alpha = 1;
+        [fromVC changeStatusBarWithHidden:NO];
         [containerView insertSubview:tempBgView belowSubview:fromVC.view];
     }else {
         [toVC.view insertSubview:tempBgView belowSubview:toVC.bottomView];
         tempBgView.backgroundColor = [HXPhotoCommon photoCommon].isDark ? [[UIColor blackColor] colorWithAlphaComponent:1] : [fromVC.manager.configuration.previewPhotoViewBgColor colorWithAlphaComponent:1];
     }
-    toVC.navigationController.navigationBar.userInteractionEnabled = NO;
+    toVC.hx_navigationBar.userInteractionEnabled = NO;
     
     fromVC.collectionView.hidden = YES;
     toCell.hidden = YES;
@@ -202,17 +201,14 @@
             fromVC.collectionView.hidden = NO;
             if (!fromVC.bottomView.userInteractionEnabled) {
                 fromVC.view.backgroundColor = [UIColor blackColor];
-                [toVC.navigationController setNavigationBarHidden:YES];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored"-Wdeprecated-declarations"
-                [[UIApplication sharedApplication] setStatusBarHidden:YES withAnimation:UIStatusBarAnimationFade];
-#pragma clang diagnostic pop
+                toVC.hx_navigationBar.alpha = 1;
+                [fromVC changeStatusBarWithHidden:YES];
             }
         }else{//手势成功，cell的imageView也要显示出来
             //成功了移除tempView，下一次pop的时候又要创建，然后显示cell的imageView
             
         }
-        toVC.navigationController.navigationBar.userInteractionEnabled = YES;
+        toVC.hx_navigationBar.userInteractionEnabled = YES;
         [toCell bottomViewPrepareAnimation];
         toCell.hidden = NO;
         [toCell bottomViewStartAnimation];
